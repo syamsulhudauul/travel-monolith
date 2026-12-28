@@ -35,8 +35,10 @@ cd apps/web && pnpm exec tsc --noEmit && pnpm test && pnpm build
 ```sh
 bash -n scripts/verify.sh
 ```
-- Validate `infra/compose.yml`, `contracts/openapi/travel-api.yaml`, and `infra/grafana/provisioning/**/*.yml` as valid YAML.
-- Verify Compose `app` profile paths (`infra/docker/backend.Dockerfile`, `infra/docker/web.Dockerfile`, `services/notification-worker/Dockerfile`), Grafana provisioning mounts, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080` (no `/api/v1`).
+- Validate `infra/compose.yml`, `contracts/openapi/travel-api.yaml`, and all YAML files under `infra/` (`infra/grafana/provisioning/**/*.yml`, `infra/prometheus/prometheus.yml`) as valid YAML.
+- Verify Compose `app` profile paths (`infra/docker/backend.Dockerfile`, `infra/docker/web.Dockerfile`, `services/notification-worker/Dockerfile`), required secrets (`TABITRAVEL_TOKEN_SECRET`, `TABITRAVEL_WEBHOOK_SECRET`, `infra/.env.example`), `notification-worker` shared Postgres dedup (`DEDUP_STORE_MODE=postgres`, `DEDUP_DATABASE_URL`, healthy `postgres` dependency), Grafana provisioning mounts, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080` (no `/api/v1`).
+- Verify `infra/docker/web.Dockerfile` enforces `pnpm install --frozen-lockfile` with no `|| pnpm install` fallback.
+- Verify `contracts/openapi/travel-api.yaml` defines `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me`, `cookieAuth` + `bearerAuth` on booking routes, `outboxFailedCount`, and `/ops/outbox/replay-failed` (no `/auth/session`).
 
 ## 5. Load & Concurrency Gates (Phase 3)
 - `make test-race`: `POST /api/v1/ops/simulate-last-room-race` with `concurrentRequests=10` yields `succeeded=1`, `soldOut=9`, `oversold=0`.

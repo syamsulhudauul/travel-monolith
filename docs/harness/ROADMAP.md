@@ -22,6 +22,7 @@
 
 ## Phase 3: End-to-End Verification, Hardening & Load Testing
 - [x] Security, reliability & infra hardening (ADR 0007): OpenAPI bearer auth & HMAC webhook contract, Compose `app` profile (`backend`, `web`, `notification-worker`), Grafana provisioning mounts, and `Makefile` k6 targets (`loadtest-search`, `loadtest-race`, `loadtest-checkout`)
+- [x] Hardening Round 2 (ADR 0008): PBKDF2 password auth + `HttpOnly` cookie sessions (`cookieAuth`), fail-fast Compose secrets (`infra/.env.example`), `REFUND_PENDING` durable reconciliation, outbox `FAILED` metrics & replay, shared Postgres `pgx` dedup in Compose `app` profile, strict `web.Dockerfile` frozen lockfile
 - [ ] Full compose stack integration test (BE + Redpanda + Go worker + Mailpit + FE)
 - [ ] k6 search throughput & last-room race load tests (`oversold == 0`)
 - [ ] JFR CPU/allocation profiling baseline

@@ -5,7 +5,7 @@ WORKDIR /app
 RUN corepack enable
 
 COPY apps/web/package.json apps/web/pnpm-lock.yaml* ./
-RUN pnpm install --frozen-lockfile || pnpm install
+RUN pnpm install --frozen-lockfile
 
 FROM node:22-alpine AS builder
 WORKDIR /app
