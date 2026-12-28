@@ -22,6 +22,7 @@ export function Header() {
     { href: "/search", label: "Search" },
     { href: "/bookings", label: "My Bookings" },
     { href: "/ops", label: "Scale Lab" },
+    { href: "/architecture", label: "Architecture" },
   ];
 
   return (
@@ -68,7 +69,7 @@ export function Header() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                    className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                       active
                         ? "bg-white text-[#BF0000] shadow-xs ring-1 ring-[#E5E2DC]"
                         : "text-[#52525B] hover:bg-white/70 hover:text-[#171717]"
@@ -158,14 +159,14 @@ export function Header() {
         </div>
 
         {/* Mobile Nav */}
-        <div className="flex items-center justify-around border-t border-[#E5E2DC] bg-white/80 px-2 py-2 md:hidden">
+        <div className="flex flex-wrap items-center justify-around gap-1 border-t border-[#E5E2DC] bg-white/80 px-2 py-2 md:hidden">
           {navItems.map((item) => {
             const active = pathname?.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-md px-3 py-1 text-xs font-medium ${
+                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium ${
                   active ? "bg-[#BF0000]/10 text-[#BF0000]" : "text-[#52525B]"
                 }`}
               >
