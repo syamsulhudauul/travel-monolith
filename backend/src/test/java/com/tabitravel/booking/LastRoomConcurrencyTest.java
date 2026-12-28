@@ -2,30 +2,15 @@ package com.tabitravel.booking;
 
 import com.tabitravel.common.error.DomainException;
 import com.tabitravel.common.error.ErrorCode;
-import com.tabitravel.common.port.CatalogHotelSummary;
-import com.tabitravel.common.port.CatalogQueryPort;
-import com.tabitravel.common.port.CatalogRatePlanSummary;
-import com.tabitravel.common.port.CatalogRoomSummary;
-import com.tabitravel.common.port.MoneyDto;
-import com.tabitravel.common.port.PricingQuotePort;
-import com.tabitravel.common.port.PricingQuoteRequest;
-import com.tabitravel.common.port.PricingQuoteResult;
 import com.tabitravel.inventory.InventoryService;
 import com.tabitravel.inventory.LockStrategy;
 import com.tabitravel.inventory.RoomInventoryRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -39,63 +24,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(properties = "spring.datasource.hikari.maximum-pool-size=25")
 @ActiveProfiles("test")
 class LastRoomConcurrencyTest {
-
-    @TestConfiguration
-    static class StubPortsConfig {
-        @Bean
-        @Primary
-        CatalogQueryPort testCatalogQueryPort() {
-            return new CatalogQueryPort() {
-                @Override
-                public Optional<CatalogHotelSummary> findHotelById(String hotelId) {
-                    return Optional.of(new CatalogHotelSummary(
-                            hotelId, "shinjuku-grand", "Shinjuku Grand Horizon",
-                            "Tokyo", "Tokyo", "Asia/Tokyo", 5, new BigDecimal("4.8"),
-                            120, "", List.of(), List.of()
-                    ));
-                }
-
-                @Override
-                public List<CatalogHotelSummary> findAllActiveHotels() {
-                    return List.of();
-                }
-
-                @Override
-                public Optional<CatalogRoomSummary> findRoomTypeById(String roomTypeId) {
-                    return Optional.of(new CatalogRoomSummary(
-                            roomTypeId, "htl-tokyo-shinjuku", "LAB-LAST-ROOM",
-                            "Concurrency Lab Last-Room Suite", "Lab room",
-                            2, "1 Queen Bed", 28, 1, true
-                    ));
-                }
-
-                @Override
-                public Optional<CatalogRatePlanSummary> findRatePlanById(String ratePlanId) {
-                    return Optional.of(new CatalogRatePlanSummary(
-                            ratePlanId, "rt-lab-last-room", "Lab Flexible Rate",
-                            "ROOM_ONLY", "FREE_UNTIL_CUTOFF", 1, 18, 0,
-                            BigDecimal.ONE, new BigDecimal("0.1000")
-                    ));
-                }
-            };
-        }
-
-        @Bean
-        @Primary
-        PricingQuotePort testPricingQuotePort() {
-            return (PricingQuoteRequest req) -> new PricingQuoteResult(
-                    UUID.randomUUID().toString(),
-                    new MoneyDto("32000.00", req.currency()),
-                    new MoneyDto("3200.00", req.currency()),
-                    new MoneyDto("0.00", req.currency()),
-                    new MoneyDto("35200.00", req.currency()),
-                    BigDecimal.ONE,
-                    Instant.now(),
-                    null,
-                    Instant.now().plusSeconds(86400)
-            );
-        }
-    }
 
     @Autowired
     private BookingService bookingService;
@@ -210,7 +138,7 @@ class LastRoomConcurrencyTest {
                         1,
                         "JPY",
                         null,
-                        "35200.00",
+                        "105600.00",
                         "Rollback Guest",
                         "rollback@example.com",
                         strategy

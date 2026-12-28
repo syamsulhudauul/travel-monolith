@@ -34,9 +34,9 @@ export function HotelCard({
           alt={hotel.name}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-        {(hotel.roomsRemaining <= 2 || hotel.badgeText) && (
+        {hotel.availableRooms <= 2 && (
           <span className="absolute left-3 top-3 rounded-full bg-[#BF0000] px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
-            {hotel.badgeText ?? `Only ${hotel.roomsRemaining} left!`}
+            {`Only ${hotel.availableRooms} left!`}
           </span>
         )}
       </div>
@@ -98,10 +98,10 @@ export function HotelCard({
           <div className="flex items-end gap-4">
             <div className="text-right">
               <div className="text-xs text-[#71717A]">
-                {formatMoney(hotel.nightlyPrice)} / night
+                {formatMoney(hotel.lowestNightlyPrice)} / night
               </div>
               <div className="text-xl font-bold tracking-tight text-[#171717]">
-                {formatMoney(hotel.totalPrice)}
+                {formatMoney(hotel.totalStayPrice)}
               </div>
               <div className="text-[11px] text-[#71717A]">Total stay</div>
             </div>

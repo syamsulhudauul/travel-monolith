@@ -220,20 +220,22 @@ export default function OpsScaleLabPage() {
           <div className="mt-6 space-y-5">
             <div
               className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border px-5 py-4 ${
-                !raceResult.oversold
+                raceResult.oversold === 0
                   ? "border-emerald-200 bg-emerald-50 text-emerald-950"
                   : "border-red-200 bg-red-50 text-red-950"
               }`}
             >
               <div className="flex items-center gap-2.5">
-                {!raceResult.oversold ? (
+                {raceResult.oversold === 0 ? (
                   <ShieldCheck className="h-5 w-5 text-emerald-700" />
                 ) : (
                   <Flame className="h-5 w-5 text-[#BF0000]" />
                 )}
                 <span className="text-sm font-bold">
-                  {raceResult.oversold ? "OVERSOLD DETECTED" : "0 OVERSOLD"} —{" "}
-                  {raceResult.succeeded} WINNER / {raceResult.soldOut} SOLD_OUT
+                  {raceResult.oversold > 0
+                    ? `OVERSOLD DETECTED (${raceResult.oversold})`
+                    : "0 OVERSOLD"}{" "}
+                  — {raceResult.succeeded} WINNER / {raceResult.soldOut} SOLD_OUT
                 </span>
               </div>
               <div className="font-mono text-xs font-semibold">

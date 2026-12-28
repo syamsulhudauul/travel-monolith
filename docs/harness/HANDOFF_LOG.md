@@ -10,3 +10,14 @@
   - `InMemorySearchCache` implements `ConcurrentHashMap<String, CompletableFuture<?>>` singleflight miss coalescing + +/-15% TTL jitter.
   - Flyway `V5__seed_japan_hotels.sql` uses a portable recursive CTE with `CURRENT_DATE + n` (verified on H2 `MODE=PostgreSQL` and compatible with PostgreSQL 16 `date + integer`).
 - **Next**: Merge Wave 1 branches and implement Wave 2 backend domain modules.
+
+## Session 2 — Wave 3 End-to-End Integration, Contract Audit & Verification (2026-12-28)
+- **Branch**: `syamsul.huda/w6-integration-verify`
+- **Scope**: Cross-stack contract audit (OpenAPI 3.1 <-> Java controllers/DTOs <-> Next.js `types.ts`/`api.ts`/`mock-api.ts`/UI pages; Kafka v1 schema <-> Java `OutboxWriter` <-> Go `domain/event.go`), Spring `@Primary` bean conflict resolution in Wave 2 tests, full `./scripts/verify.sh` verification, live `standalone` backend smoke tests on port `18080`, and harness finalization.
+- **Key Fixes**:
+  - Removed duplicate `@Primary` `StubPortsConfig` test beans in `IdempotencyTest`, `LastRoomConcurrencyTest`, `OpsLabTest`, and `PaymentTimeoutAndReconciliationTest` so they wire cleanly against the real `CatalogQueryAdapter` and `PricingQuoteAdapter` (`@Primary`), and updated `LastRoomConcurrencyTest` 3-night `expectedTotalAmount` to `"105600.00"`.
+  - Aligned `apps/web/src/lib/types.ts`, `api.ts`, `mock-api.ts`, `mock-api.test.ts`, and UI pages (`page.tsx`, `HotelCard.tsx`, `hotels/[id]/page.tsx`, `checkout/[bookingId]/page.tsx`, `bookings/page.tsx`, `bookings/[id]/page.tsx`, `ops/page.tsx`) with `contracts/openapi/travel-api.yaml` (`lowestNightlyPrice`, `totalStayPrice`, `availableRooms`, `highlights`, `images: string[]`, `boardType`, `total`, `nightlyBreakdown[].price`, `guestName`, `roomsCount`, `guestsCount`, `fxRateApplied`, `oversold: number`, and default `checkIn`/`checkOut` query params).
+- **Verified Results**:
+  - `./scripts/verify.sh`: Backend `42/42` pass, Go worker `8/8` (`-race`) + `go vet` + `go build` pass, Frontend `tsc --noEmit` + `4/4` files (`9/9` tests) + `next build` pass.
+  - Live `standalone` smoke test (`18080`): all 9 endpoints verified (`health`, `search` MISS->HIT, `hotel detail` USD, `quotes/validate`, `holds` 201 + replay 200 `X-Idempotency-Replayed: true`, `confirm`, `cancel`, `simulate-last-room-race` `succeeded: 1, soldOut: 9, oversold: 0`, `ops/metrics-summary`).
+- **Next**: Merge `syamsul.huda/w6-integration-verify` into `main` and run Phase 3 full Compose + k6 load tests.

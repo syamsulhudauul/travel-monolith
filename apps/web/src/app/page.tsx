@@ -225,9 +225,9 @@ export default function HomePage() {
                   alt={hotel.name}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
-                {hotel.badgeText && (
+                {hotel.availableRooms <= 2 && (
                   <span className="absolute left-2.5 top-2.5 rounded-full bg-[#BF0000] px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                    {hotel.badgeText}
+                    Only {hotel.availableRooms} left!
                   </span>
                 )}
               </div>
@@ -242,7 +242,7 @@ export default function HomePage() {
                 </div>
                 <div className="mt-4 border-t border-[#F3F1EC] pt-3">
                   <span className="text-base font-bold text-[#171717]">
-                    {formatMoney(hotel.nightlyPrice)}
+                    {formatMoney(hotel.lowestNightlyPrice)}
                   </span>
                   <span className="text-xs text-[#71717A]"> / night</span>
                 </div>

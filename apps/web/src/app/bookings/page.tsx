@@ -124,10 +124,10 @@ export default function BookingsPage() {
               <div className="flex items-center justify-between gap-4 sm:justify-end">
                 <div className="text-right">
                   <div className="text-lg font-bold text-[#171717]">
-                    {formatMoney(b.totalAmount)}
+                    {formatMoney(b.total)}
                   </div>
                   <div className="text-[11px] text-[#71717A]">
-                    v{b.version} · {b.hotelTimezone}
+                    v{b.version} · {b.roomsCount} room(s)
                   </div>
                 </div>
                 <ArrowRight className="h-4 w-4 text-[#71717A]" />

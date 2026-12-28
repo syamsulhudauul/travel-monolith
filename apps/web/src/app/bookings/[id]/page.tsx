@@ -158,17 +158,17 @@ export default function BookingDetailPage() {
           <div>
             <div className="text-[11px] text-[#71717A]">Total Snapshot</div>
             <div className="text-sm font-bold text-[#171717]">
-              {formatMoney(booking.totalAmount)}
+              {formatMoney(booking.total)}
             </div>
-            {booking.fxSnapshot && (
+            {booking.fxRateApplied && (
               <div className="text-[11px] text-[#71717A]">
-                {booking.fxSnapshot}
+                FX Rate: {booking.fxRateApplied}
               </div>
             )}
           </div>
           <div>
             <div className="text-[11px] text-[#71717A]">
-              Cancellation Policy ({booking.hotelTimezone})
+              Cancellation Policy (Asia/Tokyo)
             </div>
             <div className="text-xs font-semibold text-[#171717]">
               {booking.cancellationType}
@@ -248,7 +248,7 @@ export default function BookingDetailPage() {
               Confirm Booking Cancellation
             </h2>
             <p className="mt-1 text-xs text-[#52525B]">
-              Policy will be evaluated in {booking.hotelTimezone}.
+              Policy will be evaluated in hotel local timezone (Asia/Tokyo).
             </p>
             <textarea
               rows={3}
