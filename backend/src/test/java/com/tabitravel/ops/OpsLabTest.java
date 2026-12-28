@@ -35,6 +35,7 @@ class OpsLabTest {
         mockMvc.perform(get("/api/v1/ops/metrics-summary"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.outboxPendingCount").isNumber())
+                .andExpect(jsonPath("$.outboxFailedCount").isNumber())
                 .andExpect(jsonPath("$.activeHoldsCount").isNumber())
                 .andExpect(jsonPath("$.confirmedBookingsCount").isNumber());
 

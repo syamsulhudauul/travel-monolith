@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -60,13 +59,12 @@ public class SessionTokenService {
     ) {
     }
 
-    public IssuedSession issueToken(String email, String name) {
+    public IssuedSession issueToken(String userId, String email, String name) {
         if (secretBytes.length == 0) {
             throw new IllegalStateException("tabitravel.security.token-secret must be configured");
         }
         String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
         String trimmedName = name.trim();
-        String userId = deriveUserId(normalizedEmail);
 
         Instant now = clock.instant();
         Instant expiresAt = now.plus(TOKEN_TTL);
@@ -127,16 +125,6 @@ public class SessionTokenService {
             return Optional.of(new VerifiedSession(user, expiresAt));
         } catch (Exception ex) {
             return Optional.empty();
-        }
-    }
-
-    public static String deriveUserId(String email) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(email.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
-            return "usr-" + HexFormat.of().formatHex(hash).substring(0, 12);
-        } catch (Exception ex) {
-            throw new IllegalStateException("SHA-256 unavailable", ex);
         }
     }
 

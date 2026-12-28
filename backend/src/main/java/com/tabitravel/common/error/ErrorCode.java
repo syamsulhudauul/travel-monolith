@@ -7,6 +7,7 @@ public enum ErrorCode {
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Authentication required"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "Access denied"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Resource not found"),
+    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "Email already registered"),
     SOLD_OUT(HttpStatus.CONFLICT, "Requested rooms are sold out"),
     PRICE_CHANGED(HttpStatus.CONFLICT, "Quoted price has changed"),
     IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "Idempotency key conflict"),
@@ -15,6 +16,7 @@ public enum ErrorCode {
     INVALID_STATE(HttpStatus.CONFLICT, "Invalid booking state transition"),
     PAYMENT_DECLINED(HttpStatus.PAYMENT_REQUIRED, "Payment was declined"),
     PAYMENT_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "Payment gateway timed out"),
+    SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Service temporarily unavailable"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
 
     private final HttpStatus status;

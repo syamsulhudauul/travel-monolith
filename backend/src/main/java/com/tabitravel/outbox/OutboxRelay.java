@@ -118,6 +118,16 @@ public class OutboxRelay {
         return outboxEventRepository.countByStatus(OutboxStatus.PENDING);
     }
 
+    public long countFailed() {
+        return outboxEventRepository.countByStatus(OutboxStatus.FAILED);
+    }
+
+    public int replayFailedEvents() {
+        Integer count = transactionTemplate.execute(status ->
+                outboxEventRepository.replayFailedEvents(clock.instant()));
+        return count != null ? count : 0;
+    }
+
     public double oldestPendingAgeSeconds() {
         return outboxEventRepository.findFirstByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING)
                 .map(oldest -> Math.max(0.0, Duration.between(oldest.getCreatedAt(), clock.instant()).toMillis() / 1000.0))

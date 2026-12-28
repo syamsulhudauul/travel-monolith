@@ -79,6 +79,7 @@ public class OpsService {
         }
         return new OpsMetricsSummary(
                 outboxRelay.countPending(),
+                outboxRelay.countFailed(),
                 outboxRelay.oldestPendingAgeSeconds(),
                 bookingService.countActiveHolds(),
                 bookingService.countConfirmedBookings(),
@@ -87,6 +88,10 @@ public class OpsService {
                 dbPoolActive,
                 dbPoolMax
         );
+    }
+
+    public int replayFailedOutbox() {
+        return outboxRelay.replayFailedEvents();
     }
 
     public SimulateRaceResponse simulateLastRoomRace(SimulateRaceRequest request) {

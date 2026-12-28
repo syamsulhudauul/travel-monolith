@@ -6,6 +6,7 @@ import com.tabitravel.inventory.InventoryService;
 import com.tabitravel.inventory.LockStrategy;
 import com.tabitravel.payment.ConfirmBookingRequest;
 import com.tabitravel.payment.SimulatePaymentOutcome;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -83,11 +84,11 @@ class BookingSecurityAndOwnershipTest {
         LocalDate stayDate = LocalDate.of(2027, 8, 10);
         inventoryService.ensureLabInventoryAvailable("htl-tokyo-shinjuku", "rt-lab-last-room", stayDate, 5);
 
-        String aliceToken = createSession("alice@example.com", "Alice Sato");
-        String bobToken = createSession("bob@example.com", "Bob Tanaka");
+        Cookie aliceCookie = registerSession("alice@example.com", "Alice Sato");
+        Cookie bobCookie = registerSession("bob@example.com", "Bob Tanaka");
 
         mockMvc.perform(get("/api/v1/auth/me")
-                        .header("Authorization", "Bearer " + aliceToken))
+                        .cookie(aliceCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("alice@example.com"))
                 .andExpect(jsonPath("$.userId").isNotEmpty());
@@ -110,7 +111,7 @@ class BookingSecurityAndOwnershipTest {
 
         String holdKey = "sec-hold-" + UUID.randomUUID();
         MvcResult createResult = mockMvc.perform(post("/api/v1/bookings/holds")
-                        .header("Authorization", "Bearer " + aliceToken)
+                        .cookie(aliceCookie)
                         .header("Idempotency-Key", holdKey)
                         .header("X-Caller-Id", "spoofed-bob-caller")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -124,7 +125,7 @@ class BookingSecurityAndOwnershipTest {
 
         // Bob cannot read, confirm, or cancel Alice's booking (even if spoofing X-Caller-Id)
         mockMvc.perform(get("/api/v1/bookings/" + bookingId)
-                        .header("Authorization", "Bearer " + bobToken)
+                        .cookie(bobCookie)
                         .header("X-Caller-Id", "spoofed-alice"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
@@ -132,7 +133,7 @@ class BookingSecurityAndOwnershipTest {
         ConfirmBookingRequest confirmReq = new ConfirmBookingRequest(
                 version, "tok_visa", SimulatePaymentOutcome.SUCCESS);
         mockMvc.perform(post("/api/v1/bookings/" + bookingId + "/confirm")
-                        .header("Authorization", "Bearer " + bobToken)
+                        .cookie(bobCookie)
                         .header("Idempotency-Key", "bob-confirm-" + UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(confirmReq)))
@@ -140,7 +141,7 @@ class BookingSecurityAndOwnershipTest {
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
 
         mockMvc.perform(post("/api/v1/bookings/" + bookingId + "/cancel")
-                        .header("Authorization", "Bearer " + bobToken)
+                        .cookie(bobCookie)
                         .header("Idempotency-Key", "bob-cancel-" + UUID.randomUUID()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
@@ -148,31 +149,31 @@ class BookingSecurityAndOwnershipTest {
         // Bob listing with Alice's email -> 403; Bob listing own -> does not include Alice's booking
         mockMvc.perform(get("/api/v1/bookings")
                         .param("guestEmail", "alice@example.com")
-                        .header("Authorization", "Bearer " + bobToken))
+                        .cookie(bobCookie))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
 
         MvcResult bobList = mockMvc.perform(get("/api/v1/bookings")
-                        .header("Authorization", "Bearer " + bobToken))
+                        .cookie(bobCookie))
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(bobList.getResponse().getContentAsString()).doesNotContain(bookingId);
 
         // Alice can read, list, confirm, and cancel her own booking
         mockMvc.perform(get("/api/v1/bookings/" + bookingId)
-                        .header("Authorization", "Bearer " + aliceToken))
+                        .cookie(aliceCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bookingId").value(bookingId));
 
         MvcResult aliceList = mockMvc.perform(get("/api/v1/bookings")
                         .param("guestEmail", "ALICE@EXAMPLE.COM")
-                        .header("Authorization", "Bearer " + aliceToken))
+                        .cookie(aliceCookie))
                 .andExpect(status().isOk())
                 .andReturn();
         assertThat(aliceList.getResponse().getContentAsString()).contains(bookingId);
 
         mockMvc.perform(post("/api/v1/bookings/" + bookingId + "/confirm")
-                        .header("Authorization", "Bearer " + aliceToken)
+                        .cookie(aliceCookie)
                         .header("Idempotency-Key", "alice-confirm-" + UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(confirmReq)))
@@ -180,18 +181,24 @@ class BookingSecurityAndOwnershipTest {
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
 
         mockMvc.perform(post("/api/v1/bookings/" + bookingId + "/cancel")
-                        .header("Authorization", "Bearer " + aliceToken)
+                        .cookie(aliceCookie)
                         .header("Idempotency-Key", "alice-cancel-" + UUID.randomUUID()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.booking.status").value("CANCELLED"));
     }
 
-    private String createSession(String email, String name) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/session")
+    private Cookie registerSession(String email, String name) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("email", email, "name", name))))
-                .andExpect(status().isOk())
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", email,
+                                "name", name,
+                                "password", "TabiSecure2026!"
+                        ))))
+                .andExpect(status().isCreated())
                 .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+        Cookie cookie = result.getResponse().getCookie("tabitravel_session");
+        assertThat(cookie).isNotNull();
+        return cookie;
     }
 }

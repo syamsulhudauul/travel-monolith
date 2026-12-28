@@ -23,6 +23,7 @@ tabitravel:
     enabled: false
   security:
     token-secret: tabitravel-test-token-secret-2026
+    cookie-secure: false
   payment:
     webhook-secret: tabitravel-test-webhook-secret-2026
   ops:

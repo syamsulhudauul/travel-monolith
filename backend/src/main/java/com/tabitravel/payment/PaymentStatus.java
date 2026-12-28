@@ -5,5 +5,6 @@ public enum PaymentStatus {
     CAPTURED,
     DECLINED,
     TIMEOUT,
+    REFUND_PENDING,
     REFUNDED
 }
