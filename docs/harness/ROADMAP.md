@@ -20,7 +20,8 @@
 - [x] `ops`: Metrics summary + `POST /api/v1/ops/simulate-last-room-race`
 - [x] ArchUnit module boundary enforcement & `ZeroNPlusOneQueryTest` via `SqlQueryCounter`
 
-## Phase 3: End-to-End Verification & Load Testing
+## Phase 3: End-to-End Verification, Hardening & Load Testing
+- [x] Security, reliability & infra hardening (ADR 0007): OpenAPI bearer auth & HMAC webhook contract, Compose `app` profile (`backend`, `web`, `notification-worker`), Grafana provisioning mounts, and `Makefile` k6 targets (`loadtest-search`, `loadtest-race`, `loadtest-checkout`)
 - [ ] Full compose stack integration test (BE + Redpanda + Go worker + Mailpit + FE)
 - [ ] k6 search throughput & last-room race load tests (`oversold == 0`)
 - [ ] JFR CPU/allocation profiling baseline

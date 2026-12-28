@@ -21,3 +21,8 @@
   - `./scripts/verify.sh`: Backend `42/42` pass, Go worker `8/8` (`-race`) + `go vet` + `go build` pass, Frontend `tsc --noEmit` + `4/4` files (`9/9` tests) + `next build` pass.
   - Live `standalone` smoke test (`18080`): all 9 endpoints verified (`health`, `search` MISS->HIT, `hotel detail` USD, `quotes/validate`, `holds` 201 + replay 200 `X-Idempotency-Replayed: true`, `confirm`, `cancel`, `simulate-last-room-race` `succeeded: 1, soldOut: 9, oversold: 0`, `ops/metrics-summary`).
 - **Next**: Merge `syamsul.huda/w6-integration-verify` into `main` and run Phase 3 full Compose + k6 load tests.
+
+## Session 3 — Hardening Worker H4: Infra, Dockerfiles, Makefile, OpenAPI Contract, ADR 0007 & Harness (2026-12-28)
+- **Branch**: `syamsul.huda/h4-infra-contracts-harness`
+- **Scope**: Fixed Compose `NEXT_PUBLIC_API_BASE_URL` root URL (`http://localhost:8080`), Compose `app` profile Docker builds + added `notification-worker` (`worker_data:/data`, `APP_ENV=production`, `DEDUP_STORE_MODE=file`), `web.Dockerfile` build-arg/env wiring, Grafana provisioning & dashboard mounts (`options.path: /var/lib/grafana/dashboards`), `Makefile` k6 targets (`loadtest-search`, `loadtest-race`, `loadtest-checkout`), OpenAPI 3.1 bearer auth + HMAC webhook contract, `ADR 0007`, and harness docs (`AGENTS.md`, `CONVENTIONS.md`, `VERIFICATION.md`, `ROADMAP.md`, `STATE.md`).
+- **Next**: Merge hardening worker branches (`h1`–`h4`) and run full Compose `app` profile + k6 verification.

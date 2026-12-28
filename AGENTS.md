@@ -23,7 +23,7 @@ Before finishing your session:
 - `loadtest/` — k6 load & last-room race scripts + JFR profiling helpers
 - `docs/harness/` — Live state, roadmap, conventions, verification gates, handoff log
 - `docs/architecture/` — System design & PostgreSQL scaling docs
-- `docs/adr/` — Architecture Decision Records (`0001`–`0006`)
+- `docs/adr/` — Architecture Decision Records (`0001`–`0007`)
 - `scripts/` — Cross-layer verification (`verify.sh`)
 
 ## 3. Canonical Commands
@@ -37,6 +37,8 @@ make verify-be         # Backend: ./mvnw test
 make run-be-standalone # Backend on H2 PostgreSQL mode + in-memory cache (no Docker needed)
 make up                # Start Postgres, Redis, Redpanda, Prometheus, Grafana, Mailpit
 make down              # Stop infra stack
+# Full containerized stack (infra + backend + web + notification-worker):
+# docker compose -f infra/compose.yml --profile app up --build -d
 ```
 
 ## 4. Non-Negotiable Architectural Rules
@@ -46,6 +48,8 @@ make down              # Stop infra stack
 4. **Atomic Conditional Inventory Writes**: Decrement `room_inventory.available_rooms` with `WHERE available_rooms >= :rooms` (or pessimistic `SELECT ... FOR UPDATE` in ascending `stay_date` order) inside a single DB transaction. Never read-then-write in Java memory.
 5. **Out-of-TX Payment Calls**: Never hold a DB connection/transaction open across an external payment gateway call. Transition to `HOLD` / `PAYMENT_PENDING`, release DB connection, call payment, then confirm in a short optimistic-locked TX (`expectedVersion`).
 6. **Transactional Outbox + Per-Key Kafka Ordering**: Write `outbox_events` in the same DB transaction as `bookings` state changes; relay to Kafka topic `travel.booking.events.v1` with partition key = `bookingId`.
-7. **Idempotency & RFC 7807**: Mutating booking endpoints require `Idempotency-Key`; errors return RFC 7807 `ProblemDetail` with `errorCode` and `correlationId`.
-8. **Portable Flyway SQL**: All migrations in `backend/src/main/resources/db/migration/` must pass on both PostgreSQL 16 and H2 2.x (`MODE=PostgreSQL`).
-9. **Module Boundaries**: Wave 2 domain modules communicate via `com.tabitravel.common.port.*` interfaces, enforced by ArchUnit.
+7. **Auth, Idempotency & RFC 7807**: All `/api/v1/bookings/**` endpoints require `Authorization: Bearer <token>` (issued by `POST /api/v1/auth/session`) and enforce caller ownership (`401`/`403`). Mutating booking endpoints require `Idempotency-Key`; errors return RFC 7807 `ProblemDetail` with `errorCode` and `correlationId`. Never use spoofable `X-Caller-Id`.
+8. **Signed Webhooks**: `POST /api/v1/payments/webhooks` requires `X-Webhook-Timestamp` and `X-Webhook-Signature` (HMAC-SHA256) and deduplicates `providerEventId`.
+9. **Portable Flyway SQL**: All migrations in `backend/src/main/resources/db/migration/` must pass on both PostgreSQL 16 and H2 2.x (`MODE=PostgreSQL`).
+10. **Module Boundaries**: Wave 2 domain modules communicate via `com.tabitravel.common.port.*` interfaces, enforced by ArchUnit.
+11. **Edge Worker & Frontend Hardening**: Go `notification-worker` runs with `APP_ENV=production` and `DEDUP_STORE_MODE=file` (`DEDUP_STORE_PATH=/data/dedup-state.json`) in Compose `app` profile, using contiguous per-partition watermarks. Frontend mutating calls never silently fall back to demo mode, and `NEXT_PUBLIC_API_BASE_URL` must be the root URL (`http://localhost:8080`, without `/api/v1`).

@@ -7,6 +7,40 @@ servers:
   - url: http://localhost:8080/api/v1
     description: Local Backend
 paths:
+  /auth/session:
+    post:
+      summary: Issue a bearer session token for guest booking operations
+      operationId: createAuthSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthSessionRequest"
+      responses:
+        "200":
+          description: Session token issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /auth/me:
+    get:
+      summary: Get the authenticated caller profile from bearer token
+      operationId: getAuthMe
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authenticated caller profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserDto"
+        "401":
+          $ref: "#/components/responses/ProblemDetailResponse"
   /health:
     get:
       summary: Health and dependency status
@@ -144,9 +178,10 @@ paths:
     post:
       summary: Create an inventory hold and booking in HOLD status
       operationId: createBookingHold
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKeyHeader"
-        - $ref: "#/components/parameters/CallerIdHeader"
         - $ref: "#/components/parameters/CorrelationIdHeader"
       requestBody:
         required: true
@@ -170,12 +205,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BookingDto"
+        "401":
+          $ref: "#/components/responses/ProblemDetailResponse"
+        "403":
+          $ref: "#/components/responses/ProblemDetailResponse"
         "409":
           $ref: "#/components/responses/ProblemDetailResponse"
   /bookings/{bookingId}/confirm:
     post:
       summary: Confirm a held booking via out-of-TX payment
       operationId: confirmBooking
+      security:
+        - bearerAuth: []
       parameters:
         - name: bookingId
           in: path
@@ -196,7 +237,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BookingDto"
+        "401":
+          $ref: "#/components/responses/ProblemDetailResponse"
         "402":
+          $ref: "#/components/responses/ProblemDetailResponse"
+        "403":
           $ref: "#/components/responses/ProblemDetailResponse"
         "409":
           $ref: "#/components/responses/ProblemDetailResponse"
@@ -204,6 +249,8 @@ paths:
     post:
       summary: Cancel a booking and evaluate refund policy
       operationId: cancelBooking
+      security:
+        - bearerAuth: []
       parameters:
         - name: bookingId
           in: path
@@ -226,12 +273,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CancelBookingResponse"
+        "401":
+          $ref: "#/components/responses/ProblemDetailResponse"
+        "403":
+          $ref: "#/components/responses/ProblemDetailResponse"
         "409":
           $ref: "#/components/responses/ProblemDetailResponse"
   /bookings/{bookingId}:
     get:
       summary: Get booking by ID
       operationId: getBooking
+      security:
+        - bearerAuth: []
       parameters:
         - name: bookingId
           in: path
@@ -244,12 +297,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BookingDto"
+        "401":
+          $ref: "#/components/responses/ProblemDetailResponse"
+        "403":
+          $ref: "#/components/responses/ProblemDetailResponse"
         "404":
           $ref: "#/components/responses/ProblemDetailResponse"
   /bookings:
     get:
       summary: List bookings by guest email
       operationId: listBookingsByGuestEmail
+      security:
+        - bearerAuth: []
       parameters:
         - name: guestEmail
           in: query
@@ -269,10 +328,17 @@ paths:
                       $ref: "#/components/schemas/BookingDto"
                   total:
                     type: integer
+        "401":
+          $ref: "#/components/responses/ProblemDetailResponse"
+        "403":
+          $ref: "#/components/responses/ProblemDetailResponse"
   /payments/webhooks:
     post:
       summary: Payment provider webhook callback
       operationId: handlePaymentWebhook
+      parameters:
+        - $ref: "#/components/parameters/WebhookTimestampHeader"
+        - $ref: "#/components/parameters/WebhookSignatureHeader"
       requestBody:
         required: true
         content:
@@ -282,6 +348,8 @@ paths:
       responses:
         "200":
           description: Webhook processed
+        "401":
+          $ref: "#/components/responses/ProblemDetailResponse"
   /ops/metrics-summary:
     get:
       summary: Operational metrics summary
@@ -311,22 +379,34 @@ paths:
               schema:
                 $ref: "#/components/schemas/SimulateRaceResponse"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     IdempotencyKeyHeader:
       name: Idempotency-Key
       in: header
       required: true
       schema: { type: string }
-    CallerIdHeader:
-      name: X-Caller-Id
-      in: header
-      required: false
-      schema: { type: string }
     CorrelationIdHeader:
       name: X-Correlation-Id
       in: header
       required: false
       schema: { type: string }
+    WebhookTimestampHeader:
+      name: X-Webhook-Timestamp
+      in: header
+      required: true
+      schema: { type: string }
+      description: Unix epoch seconds (or ISO-8601 timestamp) used in HMAC signature verification
+    WebhookSignatureHeader:
+      name: X-Webhook-Signature
+      in: header
+      required: true
+      schema: { type: string }
+      description: HMAC-SHA256 signature over "<timestamp>.<rawBody>"
   responses:
     ProblemDetailResponse:
       description: RFC 7807 ProblemDetail error
@@ -335,6 +415,28 @@ components:
           schema:
             $ref: "#/components/schemas/ProblemDetail"
   schemas:
+    AuthSessionRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+        name: { type: string }
+    AuthUserDto:
+      type: object
+      required: [callerId, email]
+      properties:
+        callerId: { type: string }
+        email: { type: string, format: email }
+        name: { type: string }
+    AuthSessionResponse:
+      type: object
+      required: [token, tokenType, expiresAt, user]
+      properties:
+        token: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresAt: { type: string, format: date-time }
+        user:
+          $ref: "#/components/schemas/AuthUserDto"
     CurrencyCode:
       type: string
       enum: [JPY, USD, IDR]

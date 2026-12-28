@@ -31,10 +31,13 @@ cd apps/web && pnpm exec tsc --noEmit && pnpm test && pnpm build
 ```
 **Acceptance Gate**: Strict TypeScript check, unit tests, and production Next.js build all pass.
 
-## 4. Shell & Infra Syntax
+## 4. Shell, YAML & Infra Syntax
 ```sh
 bash -n scripts/verify.sh
 ```
+- Validate `infra/compose.yml`, `contracts/openapi/travel-api.yaml`, and `infra/grafana/provisioning/**/*.yml` as valid YAML.
+- Verify Compose `app` profile paths (`infra/docker/backend.Dockerfile`, `infra/docker/web.Dockerfile`, `services/notification-worker/Dockerfile`), Grafana provisioning mounts, and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080` (no `/api/v1`).
 
 ## 5. Load & Concurrency Gates (Phase 3)
 - `make test-race`: `POST /api/v1/ops/simulate-last-room-race` with `concurrentRequests=10` yields `succeeded=1`, `soldOut=9`, `oversold=0`.
+- `make loadtest-search` (`loadtest/k6/search-hot-key.js`), `make loadtest-race` (`loadtest/k6/last-room-race.js`), `make loadtest-checkout` (`loadtest/k6/checkout-mix.js`).

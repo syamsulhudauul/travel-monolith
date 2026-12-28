@@ -11,7 +11,11 @@
   - `spring.jpa.open-in-view=false` is mandatory.
   - Never use `float` or `double` for money or FX rates; use `BigDecimal` (`NUMERIC(14,2)` for amounts, `NUMERIC(16,6)` for FX).
   - Lock multi-night inventory strictly in ascending `stay_date` order (`Stay.datesInOrder()`) to prevent deadlocks.
-  - Never hold a DB transaction open across HTTP calls (payment gateways, webhooks).
+  - Never hold a DB transaction open across HTTP calls (payment gateways, webhooks) or Kafka broker publishing; use outbox lease claiming (`locked_until`) and Resilience4j around payment calls.
+  - Use Redis `SCAN` instead of `KEYS *` for cache key enumeration/invalidation.
+- **Auth & Webhook Security**:
+  - Require `Authorization: Bearer <token>` on `/api/v1/bookings/**` (via `POST /api/v1/auth/session` and `GET /api/v1/auth/me`) and enforce ownership; never trust `X-Caller-Id`.
+  - Require `X-Webhook-Timestamp` and `X-Webhook-Signature` (HMAC-SHA256) on `POST /api/v1/payments/webhooks` with persistent `providerEventId` deduplication.
 - **Error Handling**:
   - Throw `DomainException(ErrorCode, ...)` for business/validation conflicts.
   - `GlobalExceptionHandler` serializes all errors as RFC 7807 `ProblemDetail` with `errorCode`, `correlationId`, and optional `details`.
@@ -24,11 +28,13 @@
 
 ## 3. Go (`services/notification-worker/`)
 - Go 1.27+, standard `gofmt` formatting, structured `log/slog` logging, `go test -race ./...` must pass with zero race warnings.
-- Idempotent consumer keyed by `eventId` (`UUID`), preserving per-`bookingId` partition ordering, routing poison pills to `travel.booking.events.v1.dlq`.
+- Idempotent consumer keyed by `eventId` (`UUID`), preserving per-`bookingId` partition ordering, tracking contiguous per-partition offset watermarks, and routing poison pills to `travel.booking.events.v1.dlq`.
+- In production (`APP_ENV=production`), configure `DEDUP_STORE_MODE=file` with `DEDUP_STORE_PATH=/data/dedup-state.json` (mounted on `worker_data:/data` in Compose).
 
 ## 4. Next.js / TypeScript (`apps/web/`)
 - TypeScript `strict: true`, no `any`, App Router conventions.
 - Money amounts are handled as exact decimal strings matching `MoneyDto` (`{ amount: string, currency: "JPY" | "USD" | "IDR" }`), formatted via `Intl.NumberFormat` at display time only.
+- `NEXT_PUBLIC_API_BASE_URL` is the root origin (`http://localhost:8080`, never including `/api/v1`). Mutating booking requests must surface backend errors and never silently fall back to demo mode.
 
 ## 5. Git & Commit Hygiene
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `refactor:`).
