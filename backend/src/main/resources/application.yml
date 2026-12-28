@@ -65,3 +65,25 @@ tabitravel:
     enabled: ${TABITRAVEL_SCHEDULING_ENABLED:true}
   cors:
     allowed-origins: ${TABITRAVEL_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  security:
+    token-secret: ${TABITRAVEL_TOKEN_SECRET:}
+  payment:
+    webhook-secret: ${TABITRAVEL_WEBHOOK_SECRET:}
+  ops:
+    lab-enabled: ${TABITRAVEL_OPS_LAB_ENABLED:false}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      paymentGateway:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 3
+      redisCache:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3

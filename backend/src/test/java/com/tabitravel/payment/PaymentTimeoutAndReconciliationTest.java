@@ -135,7 +135,7 @@ class PaymentTimeoutAndReconciliationTest {
         clock.advance(Duration.ofMinutes(16));
         int expiredCount = holdExpirySweeper.sweepExpiredHolds();
         assertThat(expiredCount).isGreaterThanOrEqualTo(1);
-        assertThat(bookingService.getBooking(hold.bookingId()).status()).isEqualTo("EXPIRED");
+        assertThat(bookingService.getBooking(hold.bookingId(), "reconcile-test").status()).isEqualTo("EXPIRED");
         assertThat(inventoryService.getAvailableRooms("rt-lab-last-room", stayDate)).isEqualTo(1);
 
         // Late CAPTURED webhook arrives -> triggers voidOrRefund + PAYMENT_RECONCILIATION_REFUNDED outbox event

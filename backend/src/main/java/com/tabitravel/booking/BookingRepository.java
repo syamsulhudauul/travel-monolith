@@ -11,6 +11,8 @@ public interface BookingRepository extends JpaRepository<BookingEntity, String> 
 
     List<BookingEntity> findByGuestEmailOrderByCreatedAtDesc(String guestEmail);
 
+    List<BookingEntity> findByOwnerUserIdOrderByCreatedAtDesc(String ownerUserId);
+
     @Query("""
             SELECT b
               FROM BookingEntity b

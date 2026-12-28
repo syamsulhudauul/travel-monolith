@@ -5,6 +5,7 @@ import com.tabitravel.common.port.CacheMetricsPort;
 import com.tabitravel.common.port.SearchCache;
 import com.tabitravel.common.port.fallback.InMemorySearchCache;
 import com.tabitravel.common.port.fallback.RedisSearchCache;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -21,9 +22,10 @@ public class CacheConfig {
     public SearchCache redisSearchCache(
             StringRedisTemplate redisTemplate,
             ObjectMapper objectMapper,
-            CacheMetricsPort metrics
+            CacheMetricsPort metrics,
+            CircuitBreakerRegistry circuitBreakerRegistry
     ) {
-        return new RedisSearchCache(redisTemplate, objectMapper, metrics);
+        return new RedisSearchCache(redisTemplate, objectMapper, metrics, circuitBreakerRegistry);
     }
 
     @Bean

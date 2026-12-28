@@ -54,6 +54,12 @@ public class OutboxEventEntity {
     @Column(name = "published_at")
     private Instant publishedAt;
 
+    @Column(name = "claimed_by", length = 128)
+    private String claimedBy;
+
+    @Column(name = "claimed_until")
+    private Instant claimedUntil;
+
     protected OutboxEventEntity() {
     }
 
@@ -134,20 +140,33 @@ public class OutboxEventEntity {
         return publishedAt;
     }
 
+    public String getClaimedBy() {
+        return claimedBy;
+    }
+
+    public Instant getClaimedUntil() {
+        return claimedUntil;
+    }
+
     public void markPublished(Instant now) {
         this.status = OutboxStatus.PUBLISHED;
         this.publishedAt = now;
         this.lastError = null;
+        this.claimedBy = null;
+        this.claimedUntil = null;
     }
 
     public void recordFailure(String error, int maxRetries, Instant now) {
         this.retryCount += 1;
         this.lastError = error;
+        this.claimedBy = null;
+        this.claimedUntil = null;
         if (this.retryCount >= maxRetries) {
             this.status = OutboxStatus.FAILED;
             this.nextAttemptAt = null;
         } else {
             long backoffSeconds = 1L << Math.min(this.retryCount, 6);
+            this.status = OutboxStatus.PENDING;
             this.nextAttemptAt = now.plusSeconds(backoffSeconds);
         }
     }

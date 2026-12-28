@@ -90,6 +90,9 @@ public class BookingEntity {
     @Column(name = "payment_attempt_id", length = 64)
     private String paymentAttemptId;
 
+    @Column(name = "owner_user_id", length = 128)
+    private String ownerUserId;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
@@ -312,6 +315,14 @@ public class BookingEntity {
 
     public String getPaymentAttemptId() {
         return paymentAttemptId;
+    }
+
+    public String getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public void setOwnerUserId(String ownerUserId) {
+        this.ownerUserId = ownerUserId;
     }
 
     public long getVersion() {
