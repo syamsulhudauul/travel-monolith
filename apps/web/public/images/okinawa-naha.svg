@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Okinawa Naha turquoise coral coast">
+  <defs>
+    <linearGradient id="okinawaSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="55%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#okinawaSky)"/>
+  <circle cx="640" cy="125" r="52" fill="#F59E0B" opacity="0.9"/>
+  <rect y="310" width="800" height="190" fill="#0369A1"/>
+  <path d="M0 365 Q200 340 400 365 T800 365 V500 H0 Z" fill="#0EA5E9" opacity="0.65"/>
+  <!-- Ryukyu Roof Pavilion -->
+  <path d="M160 270 L280 220 L400 270 Z" fill="#BF0000"/>
+  <rect x="200" y="270" width="160" height="70" fill="#FAF9F7"/>
+  <text x="40" y="64" fill="#0F172A" font-family="Georgia, serif" font-size="28" letter-spacing="4">OKINAWA · NAHA</text>
+</svg>
