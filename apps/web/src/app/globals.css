@@ -15,6 +15,7 @@
 
 @layer base {
   html {
+    color-scheme: light;
     background-color: var(--bg-ivory);
     color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
