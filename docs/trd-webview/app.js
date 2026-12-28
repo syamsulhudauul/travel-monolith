@@ -9,20 +9,21 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// 1. Theme & Mobile Sidebar
+// 1. Theme & Mobile Sidebar (Strict Light Mode Default)
 function initThemeAndNav() {
   const toggle = $("#themeToggle");
   const saved = localStorage.getItem("tabitravel-trd-theme");
-  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const initial = saved || (prefersDark ? "dark" : "light");
+  const initial = saved === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", initial);
   toggle.textContent = initial === "dark" ? "Light Mode" : "Dark Mode";
+  toggle.setAttribute("aria-pressed", String(initial === "dark"));
 
   toggle.addEventListener("click", () => {
     const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem("tabitravel-trd-theme", next);
     toggle.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+    toggle.setAttribute("aria-pressed", String(next === "dark"));
   });
 
   const menuToggle = $("#menuToggle");
@@ -154,6 +155,134 @@ function bindDiagramControls({ svg, stageId, zoomOutId, zoomResetId, zoomInId, e
   sync();
 }
 
+const DOMAIN_ACCENTS = {
+  catalog: "#0F766E",
+  inventory: "#B45309",
+  booking: "#BF0000",
+  ops: "#4338CA",
+  infra: "#334155"
+};
+
+function roundedOrthoPath(points, radius = 10) {
+  if (!points || points.length < 2) return "";
+  if (points.length === 2) {
+    return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
+  }
+  const cmds = [`M ${points[0].x} ${points[0].y}`];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+    const dx1 = curr.x - prev.x;
+    const dy1 = curr.y - prev.y;
+    const len1 = Math.hypot(dx1, dy1);
+    const dx2 = next.x - curr.x;
+    const dy2 = next.y - curr.y;
+    const len2 = Math.hypot(dx2, dy2);
+    if (len1 === 0 || len2 === 0) {
+      cmds.push(`L ${curr.x} ${curr.y}`);
+      continue;
+    }
+    const r = Math.min(radius, len1 / 2, len2 / 2);
+    const bx = curr.x - (dx1 / len1) * r;
+    const by = curr.y - (dy1 / len1) * r;
+    const ax = curr.x + (dx2 / len2) * r;
+    const ay = curr.y + (dy2 / len2) * r;
+    cmds.push(`L ${bx} ${by} Q ${curr.x} ${curr.y} ${ax} ${ay}`);
+  }
+  const last = points[points.length - 1];
+  cmds.push(`L ${last.x} ${last.y}`);
+  return cmds.join(" ");
+}
+
+function getTopologyRoute(edge, nodeMap) {
+  const a = nodeMap[edge.from];
+  const b = nodeMap[edge.to];
+  const key = `${edge.from}->${edge.to}`;
+  switch (key) {
+    case "web->monolith":
+      return {
+        points: [{ x: a.x + a.w, y: a.y + a.h / 2 }, { x: b.x, y: b.y + b.h / 2 }],
+        chip: { x: (a.x + a.w + b.x) / 2, y: a.y + a.h / 2 }
+      };
+    case "monolith->redis":
+      return {
+        points: [
+          { x: a.x + a.w, y: a.y + 20 },
+          { x: 582, y: a.y + 20 },
+          { x: 582, y: b.y + b.h / 2 },
+          { x: b.x, y: b.y + b.h / 2 }
+        ],
+        chip: { x: 582, y: 98 }
+      };
+    case "monolith->postgres":
+      return {
+        points: [{ x: a.x + a.w, y: a.y + a.h / 2 }, { x: b.x, y: b.y + b.h / 2 }],
+        chip: { x: (a.x + a.w + b.x) / 2, y: a.y + a.h / 2 }
+      };
+    case "postgres->outbox":
+      return {
+        points: [{ x: a.x + a.w / 2, y: a.y + a.h }, { x: b.x + b.w / 2, y: b.y }],
+        chip: { x: a.x + a.w / 2, y: (a.y + a.h + b.y) / 2 }
+      };
+    case "outbox->kafka":
+      return {
+        points: [
+          { x: a.x + a.w, y: a.y + a.h / 2 },
+          { x: 914, y: a.y + a.h / 2 },
+          { x: 914, y: b.y + b.h / 2 },
+          { x: b.x, y: b.y + b.h / 2 }
+        ],
+        chip: { x: 914, y: 248 }
+      };
+    case "kafka->worker":
+      return {
+        points: [{ x: a.x + a.w / 2, y: a.y + a.h }, { x: b.x + b.w / 2, y: b.y }],
+        chip: { x: a.x + a.w / 2, y: (a.y + a.h + b.y) / 2 }
+      };
+    case "worker->postgres":
+      return {
+        points: [
+          { x: a.x, y: a.y + 20 },
+          { x: 882, y: a.y + 20 },
+          { x: 882, y: b.y + 56 },
+          { x: b.x + b.w, y: b.y + 56 }
+        ],
+        chip: { x: 882, y: 204 }
+      };
+    case "worker->providers":
+      return {
+        points: [
+          { x: a.x + a.w, y: a.y + a.h / 2 },
+          { x: 1212, y: a.y + a.h / 2 },
+          { x: 1212, y: b.y + b.h / 2 },
+          { x: b.x, y: b.y + b.h / 2 }
+        ],
+        chip: { x: 1212, y: 249 }
+      };
+    case "monolith->observability":
+      return {
+        points: [{ x: a.x + a.w / 2, y: a.y + a.h }, { x: b.x + b.w / 2, y: b.y }],
+        chip: { x: a.x + a.w / 2, y: (a.y + a.h + b.y) / 2 }
+      };
+    case "worker->observability":
+      return {
+        points: [
+          { x: a.x + a.w / 2, y: a.y + a.h },
+          { x: a.x + a.w / 2, y: 356 },
+          { x: b.x + b.w / 2, y: 356 },
+          { x: b.x + b.w / 2, y: b.y + b.h }
+        ],
+        chip: { x: (a.x + a.w / 2 + b.x + b.w / 2) / 2, y: 356 }
+      };
+    default:
+      return {
+        points: [{ x: a.x + a.w, y: a.y + a.h / 2 }, { x: b.x, y: b.y + b.h / 2 }],
+        chip: { x: (a.x + a.w + b.x) / 2, y: (a.y + a.h / 2 + b.y + b.h / 2) / 2 }
+      };
+  }
+}
+
 // 2. Section 1: KPIs & Interactive Topology SVG
 function initTopology(openModal) {
   $("#kpiGrid").innerHTML = KPIS.map((k) => `
@@ -166,39 +295,76 @@ function initTopology(openModal) {
   const svg = $("#topologySvg");
   let activeLayer = "all";
   let selectedId = "monolith";
+  let hoveredId = null;
 
   const nodeMap = Object.fromEntries(TOPOLOGY_NODES.map((n) => [n.id, n]));
 
+  function applyTopoHighlight() {
+    const focusId = hoveredId || selectedId;
+    const edgeEls = $$("[data-edge]", svg);
+    edgeEls.forEach((el) => {
+      const from = el.getAttribute("data-from");
+      const to = el.getAttribute("data-to");
+      const layerMatch = el.getAttribute("data-layer-match") === "true";
+      const connected = focusId && (from === focusId || to === focusId);
+      const isHighlighted = layerMatch && connected;
+      const isDimmed = !layerMatch || (focusId && !connected);
+
+      el.classList.toggle("is-highlighted", Boolean(isHighlighted));
+      el.classList.toggle("dimmed", Boolean(isDimmed));
+      const pathEl = $("path.edge-path", el);
+      if (pathEl) {
+        pathEl.setAttribute("marker-end", isHighlighted ? "url(#topo-arrow-active)" : "url(#topo-arrow)");
+      }
+      if (isHighlighted && el.parentNode) {
+        el.parentNode.appendChild(el);
+      }
+    });
+  }
+
   function renderSvg() {
-    const clipDefs = TOPOLOGY_NODES.map((n) => `
+    const cardClipDefs = TOPOLOGY_NODES.map((n) => `
+      <clipPath id="clip-topo-card-${n.id}">
+        <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10"></rect>
+      </clipPath>
       <clipPath id="clip-topo-${n.id}">
-        <rect x="${n.x + 6}" y="${n.y + 4}" width="${n.w - 12}" height="${n.h - 8}" rx="6"></rect>
+        <rect x="${n.x + 10}" y="${n.y + 4}" width="${n.w - 16}" height="${n.h - 8}" rx="6"></rect>
       </clipPath>
     `).join("");
 
     const defs = `
       <defs>
-        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.7" />
+        <filter id="topo-card-shadow" x="-8%" y="-10%" width="116%" height="128%">
+          <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.09" />
+        </filter>
+        <marker id="topo-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="var(--edge-stroke)" />
         </marker>
-        ${clipDefs}
+        <marker id="topo-arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="var(--edge-active)" />
+        </marker>
+        ${cardClipDefs}
       </defs>
     `;
 
     const edgesHtml = TOPOLOGY_EDGES.map((e) => {
-      const a = nodeMap[e.from];
-      const b = nodeMap[e.to];
-      const x1 = a.x + a.w / 2;
-      const y1 = a.y + a.h / 2;
-      const x2 = b.x + b.w / 2;
-      const y2 = b.y + b.h / 2;
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2 - 12;
+      const route = getTopologyRoute(e, nodeMap);
+      const d = roundedOrthoPath(route.points, 12);
       const match = activeLayer === "all" || e.layers.includes(activeLayer);
+      const isAsync = e.kind === "async";
+      const chipW = Math.max(66, e.label.length * 6.2 + 16);
+      const chipH = 18;
       return `
-        <g class="svg-edge ${match ? "animated" : "dimmed"}">
-          <path d="M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}" marker-end="url(#arrow)" />
-          <text x="${mx}" y="${my - 4}" text-anchor="middle" font-size="10" fill="var(--text-subtle)" stroke="none">${esc(e.label)}</text>
+        <g class="svg-edge ${isAsync ? "is-async" : "is-sync"} ${match ? "" : "dimmed"}"
+           data-edge="${esc(e.from)}->${esc(e.to)}"
+           data-from="${esc(e.from)}"
+           data-to="${esc(e.to)}"
+           data-layer-match="${match}">
+          <path class="edge-path" d="${d}" marker-end="url(#topo-arrow)" />
+          <g class="edge-chip" transform="translate(${route.chip.x}, ${route.chip.y})">
+            <rect x="${-chipW / 2}" y="${-chipH / 2}" width="${chipW}" height="${chipH}" rx="9"></rect>
+            <text x="0" y="3.5" text-anchor="middle">${esc(e.label)}</text>
+          </g>
         </g>
       `;
     }).join("");
@@ -206,26 +372,42 @@ function initTopology(openModal) {
     const nodesHtml = TOPOLOGY_NODES.map((n) => {
       const match = activeLayer === "all" || n.layers.includes(activeLayer);
       const isSel = n.id === selectedId;
+      const accent = DOMAIN_ACCENTS[n.domain] || DOMAIN_ACCENTS.infra;
       return `
         <g class="svg-node ${isSel ? "selected" : ""} ${match ? "" : "dimmed"}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.title)}">
           <title>${esc(n.title)} — ${esc(n.subtitle)}</title>
-          <rect class="node-box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10"></rect>
+          <rect class="node-halo" x="${n.x - 3}" y="${n.y - 3}" width="${n.w + 6}" height="${n.h + 6}" rx="12"></rect>
+          <rect class="node-box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" filter="url(#topo-card-shadow)"></rect>
+          <g clip-path="url(#clip-topo-card-${n.id})">
+            <rect x="${n.x}" y="${n.y}" width="5" height="${n.h}" fill="${accent}"></rect>
+          </g>
           <g clip-path="url(#clip-topo-${n.id})">
-            <text x="${n.x + 14}" y="${n.y + 28}" font-size="12.5" font-weight="700" fill="var(--text)">${esc(n.title)}</text>
-            <text x="${n.x + 14}" y="${n.y + 49}" font-size="10.5" fill="var(--text-muted)">${esc(n.subtitle)}</text>
+            <text class="node-title" x="${n.x + 16}" y="${n.y + 30}" font-size="12.5" font-weight="700">${esc(n.title)}</text>
+            <text class="node-meta" x="${n.x + 16}" y="${n.y + 51}" font-size="10.5">${esc(n.subtitle)}</text>
           </g>
         </g>
       `;
     }).join("");
 
-    svg.innerHTML = defs + edgesHtml + nodesHtml;
+    svg.innerHTML = `${defs}<g class="edges">${edgesHtml}</g><g class="nodes">${nodesHtml}</g>`;
+    applyTopoHighlight();
+
     $$("[data-node]", svg).forEach((el) => {
+      const id = el.getAttribute("data-node");
       const select = () => {
-        selectedId = el.getAttribute("data-node");
+        selectedId = id;
         renderSvg();
         renderInspector();
       };
       el.addEventListener("click", select);
+      el.addEventListener("mouseenter", () => {
+        hoveredId = id;
+        applyTopoHighlight();
+      });
+      el.addEventListener("mouseleave", () => {
+        hoveredId = null;
+        applyTopoHighlight();
+      });
       el.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(); }
       });
@@ -310,11 +492,55 @@ function splitTableName(name) {
   return [name.slice(0, bestIdx + 1), name.slice(bestIdx + 1)];
 }
 
+function getSchemaRoute(edge, tableMap) {
+  const a = tableMap[edge.from];
+  const b = tableMap[edge.to];
+  const key = `${edge.from}->${edge.to}`;
+  switch (key) {
+    case "hotels->room_types":
+      return [{ x: a.x + a.w, y: a.y + a.h / 2 }, { x: b.x, y: b.y + b.h / 2 }];
+    case "room_types->rate_plans":
+      return [{ x: a.x + a.w, y: a.y + a.h / 2 }, { x: b.x, y: b.y + b.h / 2 }];
+    case "hotels->hotel_amenities":
+      return [{ x: a.x + a.w / 2, y: a.y + a.h }, { x: b.x + b.w / 2, y: b.y }];
+    case "hotels->reviews":
+      return [
+        { x: a.x, y: a.y + a.h / 2 },
+        { x: 8, y: a.y + a.h / 2 },
+        { x: 8, y: b.y + b.h / 2 },
+        { x: b.x, y: b.y + b.h / 2 }
+      ];
+    case "room_types->room_inventory":
+      return [{ x: a.x + a.w / 2, y: a.y + a.h }, { x: b.x + b.w / 2, y: b.y }];
+    case "room_types->bookings":
+      return [
+        { x: a.x + a.w, y: a.y + 38 },
+        { x: 558, y: a.y + 38 },
+        { x: 558, y: b.y + 18 },
+        { x: b.x, y: b.y + 18 }
+      ];
+    case "rate_plans->bookings":
+      return [{ x: a.x + a.w / 2, y: a.y + a.h }, { x: b.x + b.w / 2, y: b.y }];
+    case "bookings->booking_nights":
+      return [
+        { x: a.x, y: a.y + 38 },
+        { x: 566, y: a.y + 38 },
+        { x: 566, y: b.y + b.h / 2 },
+        { x: b.x + b.w, y: b.y + b.h / 2 }
+      ];
+    case "bookings->payment_attempts":
+      return [{ x: a.x + a.w / 2, y: a.y + a.h }, { x: b.x + b.w / 2, y: b.y }];
+    default:
+      return [{ x: a.x + a.w, y: a.y + a.h / 2 }, { x: b.x, y: b.y + b.h / 2 }];
+  }
+}
+
 // 3. Section 2: Interactive ER Diagram & Schema Explorer
 function initSchema(openModal) {
   const svg = $("#schemaSvg");
   let activeDomain = "all";
   let selectedTable = "room_inventory";
+  let hoveredTable = null;
   const tableMap = Object.fromEntries(SCHEMA_TABLES.map((t) => [t.name, t]));
 
   function selectTable(name) {
@@ -338,54 +564,140 @@ function initSchema(openModal) {
     });
   }
 
+  function applySchemaHighlight() {
+    const focusName = hoveredTable || selectedTable;
+    const neighbors = new Set();
+
+    $$("[data-er-edge]", svg).forEach((el) => {
+      const from = el.getAttribute("data-from");
+      const to = el.getAttribute("data-to");
+      const domainMatch = el.getAttribute("data-domain-match") === "true";
+      const connected = focusName && (from === focusName || to === focusName);
+      if (connected) {
+        if (from !== focusName) neighbors.add(from);
+        if (to !== focusName) neighbors.add(to);
+      }
+      const isHighlighted = domainMatch && connected;
+      const isDimmed = !domainMatch || (focusName && !connected);
+
+      el.classList.toggle("is-highlighted", Boolean(isHighlighted));
+      el.classList.toggle("dimmed", Boolean(isDimmed));
+      const pathEl = $("path.edge-path", el);
+      if (pathEl) {
+        pathEl.setAttribute("marker-start", isHighlighted ? "url(#er-one-active)" : "url(#er-one)");
+        pathEl.setAttribute("marker-end", isHighlighted ? "url(#er-many-active)" : "url(#er-many)");
+      }
+      if (isHighlighted && el.parentNode) {
+        el.parentNode.appendChild(el);
+      }
+    });
+
+    $$("[data-table]", svg).forEach((nodeEl) => {
+      const name = nodeEl.getAttribute("data-table");
+      const domainMatch = nodeEl.getAttribute("data-domain-match") === "true";
+      const isFocus = name === focusName;
+      const isNeighbor = neighbors.has(name);
+      nodeEl.classList.toggle("neighbor", domainMatch && isNeighbor);
+      const shouldDim = !domainMatch || (focusName && !isFocus && !isNeighbor);
+      nodeEl.classList.toggle("dimmed", Boolean(shouldDim));
+    });
+  }
+
   function renderSvg() {
     const clipDefs = SCHEMA_TABLES.map((t) => `
+      <clipPath id="clip-tbl-card-${t.name}">
+        <rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="8"></rect>
+      </clipPath>
       <clipPath id="clip-tbl-${t.name}">
-        <rect x="${t.x + 8}" y="${t.y + 4}" width="${t.w - 16}" height="${t.h - 8}" rx="4"></rect>
+        <rect x="${t.x + 10}" y="${t.y + 4}" width="${t.w - 18}" height="${t.h - 8}" rx="4"></rect>
       </clipPath>
     `).join("");
 
-    const defs = `<defs>${clipDefs}</defs>`;
+    const defs = `
+      <defs>
+        <filter id="er-card-shadow" x="-8%" y="-10%" width="116%" height="130%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.8" flood-color="#0F172A" flood-opacity="0.09" />
+        </filter>
+        <marker id="er-one" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+          <path d="M 4.5 1.5 L 4.5 10.5" stroke="var(--edge-stroke)" stroke-width="1.8" fill="none" stroke-linecap="round" />
+        </marker>
+        <marker id="er-one-active" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+          <path d="M 4.5 1.5 L 4.5 10.5" stroke="var(--edge-active)" stroke-width="2" fill="none" stroke-linecap="round" />
+        </marker>
+        <marker id="er-many" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="11" markerHeight="11" orient="auto">
+          <path d="M 1 7 L 12 2 M 1 7 L 12 7 M 1 7 L 12 12" stroke="var(--edge-stroke)" stroke-width="1.6" fill="none" stroke-linecap="round" />
+        </marker>
+        <marker id="er-many-active" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="11" markerHeight="11" orient="auto">
+          <path d="M 1 7 L 12 2 M 1 7 L 12 7 M 1 7 L 12 12" stroke="var(--edge-active)" stroke-width="1.9" fill="none" stroke-linecap="round" />
+        </marker>
+        ${clipDefs}
+      </defs>
+    `;
 
     const edges = SCHEMA_EDGES.map((e) => {
       const a = tableMap[e.from];
       const b = tableMap[e.to];
-      const x1 = a.x + a.w / 2;
-      const y1 = a.y + a.h / 2;
-      const x2 = b.x + b.w / 2;
-      const y2 = b.y + b.h / 2;
+      const pts = getSchemaRoute(e, tableMap);
+      const d = roundedOrthoPath(pts, 10);
       const match = activeDomain === "all" || a.domain === activeDomain || b.domain === activeDomain;
-      return `<line class="svg-edge ${match ? "" : "dimmed"}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
+      return `
+        <g class="svg-edge is-er ${match ? "" : "dimmed"}"
+           data-er-edge="${esc(e.from)}->${esc(e.to)}"
+           data-from="${esc(e.from)}"
+           data-to="${esc(e.to)}"
+           data-domain-match="${match}">
+          <path class="edge-path" d="${d}" marker-start="url(#er-one)" marker-end="url(#er-many)" />
+        </g>
+      `;
     }).join("");
 
     const nodes = SCHEMA_TABLES.map((t) => {
       const match = activeDomain === "all" || t.domain === activeDomain;
       const isSel = t.name === selectedTable;
+      const accent = DOMAIN_ACCENTS[t.domain] || DOMAIN_ACCENTS.infra;
       const lines = splitTableName(t.name);
       const titleSvg = lines.length === 2
-        ? `<text x="${t.x + 14}" y="${t.y + 19}" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--text)">
-             <tspan x="${t.x + 14}" dy="0">${esc(lines[0])}</tspan>
-             <tspan x="${t.x + 14}" dy="14">${esc(lines[1])}</tspan>
+        ? `<text class="node-title" x="${t.x + 16}" y="${t.y + 19}" font-size="11.5" font-weight="700" font-family="var(--font-mono)">
+             <tspan x="${t.x + 16}" dy="0">${esc(lines[0])}</tspan>
+             <tspan x="${t.x + 16}" dy="14">${esc(lines[1])}</tspan>
            </text>`
-        : `<text x="${t.x + 14}" y="${t.y + 21}" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--text)">${esc(lines[0])}</text>`;
+        : `<text class="node-title" x="${t.x + 16}" y="${t.y + 21}" font-size="11.5" font-weight="700" font-family="var(--font-mono)">${esc(lines[0])}</text>`;
       const subY = lines.length === 2 ? t.y + 52 : t.y + 39;
 
       return `
-        <g class="svg-node ${isSel ? "selected" : ""} ${match ? "" : "dimmed"}" data-table="${t.name}" tabindex="0" role="button" aria-label="Table ${esc(t.name)}">
+        <g class="svg-node ${isSel ? "selected" : ""} ${match ? "" : "dimmed"}"
+           data-table="${t.name}"
+           data-domain-match="${match}"
+           tabindex="0" role="button" aria-label="Table ${esc(t.name)}">
           <title>${esc(t.name)} (${esc(t.migration)} · ${t.columns.length} cols)</title>
-          <rect class="node-box" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="8"></rect>
+          <rect class="node-halo" x="${t.x - 3}" y="${t.y - 3}" width="${t.w + 6}" height="${t.h + 6}" rx="10"></rect>
+          <rect class="node-box" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="8" filter="url(#er-card-shadow)"></rect>
+          <g clip-path="url(#clip-tbl-card-${t.name})">
+            <rect x="${t.x}" y="${t.y}" width="5" height="${t.h}" fill="${accent}"></rect>
+          </g>
           <g clip-path="url(#clip-tbl-${t.name})">
             ${titleSvg}
-            <text x="${t.x + 14}" y="${subY}" font-size="10.5" fill="var(--text-muted)">${esc(t.migration)} · ${t.columns.length} cols</text>
+            <text class="node-meta" x="${t.x + 16}" y="${subY}" font-size="10.5">${esc(t.migration)} · ${t.columns.length} cols</text>
           </g>
         </g>
       `;
     }).join("");
 
-    svg.innerHTML = defs + edges + nodes;
+    svg.innerHTML = `${defs}<g class="edges">${edges}</g><g class="nodes">${nodes}</g>`;
+    applySchemaHighlight();
+
     $$("[data-table]", svg).forEach((el) => {
-      const select = () => selectTable(el.getAttribute("data-table"));
+      const name = el.getAttribute("data-table");
+      const select = () => selectTable(name);
       el.addEventListener("click", select);
+      el.addEventListener("mouseenter", () => {
+        hoveredTable = name;
+        applySchemaHighlight();
+      });
+      el.addEventListener("mouseleave", () => {
+        hoveredTable = null;
+        applySchemaHighlight();
+      });
       el.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(); }
       });
