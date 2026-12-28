@@ -139,8 +139,8 @@ services:
   notification-worker:
     profiles: ["app"]
     build:
-      context: ..
-      dockerfile: services/notification-worker/Dockerfile
+      context: ../services/notification-worker
+      dockerfile: Dockerfile
     container_name: tabitravel-notification-worker
     depends_on:
       redpanda:

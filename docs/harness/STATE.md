@@ -1,8 +1,8 @@
 # STATE.md — TabiTravel Live Project State
 
 - **Last Updated**: 2026-12-28
-- **Current Wave / Phase**: Wave 4 Hardening — Infra, Contracts, Makefile, ADR 0007 & Harness
-- **Active Branch**: `syamsul.huda/h4-infra-contracts-harness` (branched from `main` `69a8d94`)
+- **Current Wave / Phase**: Hardening Complete — Images Fixed + All Codex P0/P1/P2 Findings Resolved
+- **Active Branch**: `main` (Waves 1–3 + Hardening H1–H4 merged cleanly)
 - **Java Toolchain**: OpenJDK 25 (`/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`)
 - **Spring Boot**: `3.5.16`
 
@@ -10,17 +10,17 @@
 - **Cross-agent harness & contracts**: `AGENTS.md`, `CLAUDE.md`, `docs/harness/*`, `docs/architecture/*`, `docs/adr/0001`–`0007`, `contracts/openapi/travel-api.yaml`, `contracts/events/booking-events.v1.json`
 - **Infra & CI**: `infra/compose.yml` (incl. `app` profile `backend`, `web`, `notification-worker`, and Grafana provisioning/dashboard mounts), `infra/prometheus/prometheus.yml`, `infra/postgres/init/*`, `Makefile` (`loadtest-search`, `loadtest-race`, `loadtest-checkout`), `scripts/verify.sh`, `.github/workflows/ci.yml`
 - **Backend (`backend/`)**:
-  - Foundation & shared kernel (`com.tabitravel.common.*`, `com.tabitravel.config.*`, Flyway `V1`–`V5` portable SQL)
-  - Wave 2 read modules: `catalog` (`CatalogQueryAdapter` `@Primary`), `search` (`HotelSearchService` + singleflight cache), `pricing` (`PricingQuoteAdapter` `@Primary`, promo + FX), `review`
-  - Wave 2 write/ops modules: `inventory` (conditional + pessimistic locking in ascending `stay_date` order), `booking` (hold, idempotency, cancellation), `payment` (out-of-TX confirmation + webhook reconciliation), `outbox` (transactional outbox + Kafka relay), `batch` (hold expiry sweeper + `batch_checkpoints`), `ops` (metrics summary + last-room race lab)
-- **Go Edge Worker (`services/notification-worker/`)**: Go 1.27 Kafka consumer (`travel.booking.events.v1`), `eventId`-keyed idempotent dedup, per-`bookingId` ordering, cancellation suppression, DLQ routing (`travel.booking.events.v1.dlq`), Mailpit/SMTP delivery.
-- **Next.js Frontend (`apps/web/`)**: Next.js 15 App Router (TypeScript strict, Tailwind CSS), aligned with `contracts/openapi/travel-api.yaml`, dual-mode (`live` / `demo`) API client with resilient fallback.
+  - Foundation & shared kernel (`com.tabitravel.common.*`, `com.tabitravel.config.*`, Flyway `V1`–`V6` portable SQL, Bearer HMAC auth, `V5` SVG seed paths)
+  - Wave 2 read modules: `catalog` (`CatalogQueryAdapter` `@Primary`), `search` (`HotelSearchService` + singleflight cache + Redis cursor `SCAN`), `pricing` (`PricingQuoteAdapter` `@Primary`, promo + FX), `review`
+  - Wave 2 write/ops modules: `inventory` (conditional + pessimistic locking in ascending `stay_date` order), `booking` (authenticated owner-scoped hold/confirm/cancel/list, idempotency, cancellation), `payment` (out-of-TX confirmation + Resilience4j circuit breaker + HMAC-verified webhook + `webhook_events` dedup), `outbox` (multi-replica lease claim + non-TX Kafka publish), `batch` (hold expiry sweeper + `batch_checkpoints`), `ops` (gated behind `tabitravel.ops.lab-enabled`)
+- **Go Edge Worker (`services/notification-worker/`)**: Go 1.27 Kafka consumer (`travel.booking.events.v1`), contiguous per-partition offset watermark, durable `FileStore` & `PostgresStore` dedup (memory refused when `APP_ENV=production`), per-`bookingId` ordering, cancellation suppression, DLQ routing, Mailpit/SMTP delivery.
+- **Next.js Frontend (`apps/web/`)**: Next.js 15 App Router (TypeScript strict, Tailwind CSS), 8 SVG hotel image resolver + `onError` fallback, Bearer session auth (`AuthProvider`), `IndeterminateMutationError` safe retry (no silent demo fallback on mutating calls).
 
 ## Verified Commands & Counts
-- `./scripts/verify.sh` — **ALL 3 SUITES PASS**
-  - **Backend (`./mvnw test`)**: `42 tests run, 0 failures, 0 errors, 0 skipped` (includes `ZeroNPlusOneQueryTest`, `SearchCacheCoalescingTest`, `LastRoomConcurrencyTest`, `IdempotencyTest`, `PaymentTimeoutAndReconciliationTest`, `TransactionalOutboxRollbackTest`, `PartnerBatchSyncTest`, `ModularMonolithArchitectureTest`).
-  - **Go Notification Worker (`go vet ./...`, `go test -race -count=1 ./...`, `go build ./...`)**: `8 top-level tests (17 incl. subtests) across internal/domain & internal/pipeline — PASS (0 race warnings)`.
-  - **Frontend (`pnpm exec tsc --noEmit && pnpm test && pnpm build`)**: `4 test files, 9 tests passed`; Next.js production build clean.
+- `./scripts/verify.sh` — **ALL 3 SUITES PASS** (on merged `main`)
+  - **Backend (`./mvnw test`)**: `48 tests run, 0 failures, 0 errors, 0 skipped` (incl. `BookingSecurityAndOwnershipTest`, `PaymentWebhookSignatureTest`, `OutboxMultiReplicaAndNonTxPublishTest`, `Resilience4jPaymentCircuitBreakerTest`, `SeedImagePathsTest`, `ZeroNPlusOneQueryTest`, `LastRoomConcurrencyTest`, `ModularMonolithArchitectureTest`).
+  - **Go Notification Worker (`go vet ./...`, `go test -race -count=1 ./...`, `go build ./...`)**: `4 packages (config, dedup, domain, pipeline — 13 tests) PASS (0 race warnings)`.
+  - **Frontend (`pnpm exec tsc --noEmit && pnpm test && pnpm build`)**: `6 test files, 21 tests passed`; Next.js standalone production build clean.
 - **Live Standalone Backend Smoke Test** (`./mvnw spring-boot:run -Dspring-boot.run.profiles=standalone -Dspring-boot.run.arguments=--server.port=18080`):
   - `GET /api/v1/health` -> `200` (`UP`, `standalone`, `database: UP`, `cache: memory`)
   - `GET /api/v1/search/hotels?city=Tokyo&checkIn=2027-02-02&checkOut=2027-02-04&currency=JPY` -> `MISS` then `HIT` (`totalElements: 1`)
