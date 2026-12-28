@@ -4,13 +4,23 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Lock,
+  LogIn,
+  RotateCw,
   ShieldAlert,
   XCircle,
 } from "lucide-react";
-import { ApiProblemError, cancelBooking, getBooking } from "@/lib/api";
+import { useAuth } from "@/components/AuthProvider";
+import {
+  ApiProblemError,
+  IndeterminateMutationError,
+  cancelBooking,
+  getBooking,
+} from "@/lib/api";
 import { getOrCreateIdempotencyKey } from "@/lib/idempotency";
 import { formatMoney } from "@/lib/money";
 import type { BookingDto, CancellationDecisionDto } from "@/lib/types";
@@ -20,9 +30,10 @@ const TIMELINE_STEPS = ["HOLD", "PAYMENT_PENDING", "CONFIRMED", "CANCELLED"];
 export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
   const bookingId = params.id;
+  const { session, signingIn, signIn, signOut } = useAuth();
 
   const [booking, setBooking] = useState<BookingDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("Change of travel plans");
   const [cancelling, setCancelling] = useState(false);
@@ -30,18 +41,47 @@ export default function BookingDetailPage() {
     null,
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uncertainCancelKey, setUncertainCancelKey] = useState<string | null>(
+    null,
+  );
+
+  const [signInEmail, setSignInEmail] = useState("ari@example.com");
+  const [signInName, setSignInName] = useState("Ari Pratama");
 
   useEffect(() => {
+    if (!session) {
+      setBooking(null);
+      setLoading(false);
+      return;
+    }
     let active = true;
+    setLoading(true);
+    setErrorMsg(null);
     getBooking(bookingId)
       .then((res) => {
         if (active) setBooking(res.data);
       })
       .catch((err) => {
-        if (active)
+        if (!active) return;
+        setBooking(null);
+        if (err instanceof ApiProblemError) {
+          if (err.problem.status === 401) {
+            signOut();
+            setErrorMsg("Your session expired. Please sign in again.");
+          } else if (err.problem.status === 403) {
+            setErrorMsg(
+              "Access denied: this booking belongs to a different account.",
+            );
+          } else {
+            setErrorMsg(
+              err.problem.detail ?? `Unable to load booking (${err.problem.status}).`,
+            );
+          }
+        } else {
           setErrorMsg(
             err instanceof Error ? err.message : "Unable to load booking.",
           );
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -49,13 +89,15 @@ export default function BookingDetailPage() {
     return () => {
       active = false;
     };
-  }, [bookingId]);
+  }, [bookingId, session, signOut]);
 
-  const handleConfirmCancel = async () => {
+  const handleConfirmCancel = async (retryKey?: string) => {
     if (!booking) return;
     setCancelling(true);
     setErrorMsg(null);
-    const key = getOrCreateIdempotencyKey(`cancel:${booking.bookingId}`);
+    setUncertainCancelKey(null);
+    const key =
+      retryKey ?? getOrCreateIdempotencyKey(`cancel:${booking.bookingId}`);
     try {
       const res = await cancelBooking(
         booking.bookingId,
@@ -66,7 +108,10 @@ export default function BookingDetailPage() {
       setDecision(res.data.cancellationDecision);
       setCancelModalOpen(false);
     } catch (err) {
-      if (err instanceof ApiProblemError) {
+      if (err instanceof IndeterminateMutationError) {
+        setCancelModalOpen(false);
+        setUncertainCancelKey(err.idempotencyKey ?? key);
+      } else if (err instanceof ApiProblemError) {
         setErrorMsg(err.problem.detail ?? "Cancellation failed.");
       } else {
         setErrorMsg("Network error cancelling booking.");
@@ -75,6 +120,109 @@ export default function BookingDetailPage() {
       setCancelling(false);
     }
   };
+
+  if (!session) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-xs sm:p-8">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#BF0000]/10 text-[#BF0000]">
+            <Lock className="h-5 w-5" />
+          </div>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#171717]">
+            Sign in to view booking details
+          </h1>
+          <p className="mt-1.5 text-sm text-[#52525B]">
+            Booking details and cancellation actions require an active bearer
+            session.
+          </p>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#BF0000]"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setErrorMsg(null);
+              try {
+                await signIn(signInEmail, signInName);
+              } catch (err) {
+                setErrorMsg(
+                  err instanceof Error ? err.message : "Sign in failed.",
+                );
+              }
+            }}
+            className="mt-5 space-y-3"
+          >
+            <div>
+              <label
+                htmlFor="booking-detail-auth-email"
+                className="block text-xs font-medium text-[#52525B]"
+              >
+                Guest Email
+              </label>
+              <input
+                id="booking-detail-auth-email"
+                type="email"
+                required
+                value={signInEmail}
+                onChange={(e) => setSignInEmail(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3.5 py-2.5 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="booking-detail-auth-name"
+                className="block text-xs font-medium text-[#52525B]"
+              >
+                Guest Name
+              </label>
+              <input
+                id="booking-detail-auth-name"
+                type="text"
+                required
+                value={signInName}
+                onChange={(e) => setSignInName(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3.5 py-2.5 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                type="submit"
+                disabled={signingIn}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#BF0000] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#990000] disabled:opacity-60"
+              >
+                <LogIn className="h-4 w-4" />
+                {signingIn ? "Signing In..." : "Sign In"}
+              </button>
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={async () => {
+                  setErrorMsg(null);
+                  try {
+                    await signIn("ari@example.com", "Ari Pratama");
+                  } catch (err) {
+                    setErrorMsg(
+                      err instanceof Error ? err.message : "Sign in failed.",
+                    );
+                  }
+                }}
+                className="w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-4 py-2.5 text-xs font-semibold text-[#171717] hover:bg-white disabled:opacity-60"
+              >
+                1-Click Guest Login (ari@example.com)
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -109,6 +257,36 @@ export default function BookingDetailPage() {
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to My Bookings
       </Link>
+
+      {uncertainCancelKey && (
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-semibold">
+                Cancellation outcome is uncertain.
+              </p>
+              <p className="mt-0.5 text-xs text-amber-900">
+                The network timed out before the server confirmed cancellation.
+                Retry safely with the preserved Idempotency-Key (
+                <span className="font-mono">{uncertainCancelKey}</span>).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={cancelling}
+            onClick={() => void handleConfirmCancel(uncertainCancelKey)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            Safe Retry (Same Idempotency-Key)
+          </button>
+        </div>
+      )}
 
       <div className="mt-4 rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-2xs">
         <div className="flex flex-wrap items-start justify-between gap-4">

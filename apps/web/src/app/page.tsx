@@ -13,6 +13,7 @@ import {
 import { useCurrency } from "@/components/CurrencyProvider";
 import { SearchCard } from "@/components/SearchCard";
 import { searchHotels } from "@/lib/api";
+import { resolveHotelImage } from "@/lib/images";
 import { formatMoney } from "@/lib/money";
 import type { HotelSearchItem } from "@/lib/types";
 
@@ -173,8 +174,16 @@ export default function HomePage() {
               <div className="h-44 overflow-hidden bg-[#F3F1EC]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={d.image}
+                  src={resolveHotelImage(d.image)}
                   alt={d.city}
+                  width={800}
+                  height={500}
+                  onError={(event) => {
+                    const img = event.currentTarget;
+                    if (img.dataset.fallbackApplied === "true") return;
+                    img.dataset.fallbackApplied = "true";
+                    img.src = resolveHotelImage();
+                  }}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
@@ -221,8 +230,16 @@ export default function HomePage() {
               <div className="relative h-40 bg-[#F3F1EC]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={hotel.thumbnailUrl}
+                  src={resolveHotelImage(hotel.thumbnailUrl, hotel.hotelId)}
                   alt={hotel.name}
+                  width={800}
+                  height={500}
+                  onError={(event) => {
+                    const img = event.currentTarget;
+                    if (img.dataset.fallbackApplied === "true") return;
+                    img.dataset.fallbackApplied = "true";
+                    img.src = resolveHotelImage(undefined, hotel.hotelId);
+                  }}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 {hotel.availableRooms <= 2 && (

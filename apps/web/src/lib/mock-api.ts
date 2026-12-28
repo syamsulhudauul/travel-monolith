@@ -1,3 +1,4 @@
+import { resolveHotelImage } from "./images";
 import {
   compareMoneyAmounts,
   convertFromJpyString,
@@ -424,7 +425,7 @@ export async function mockSearchHotels(
     starRating: h.starRating,
     guestRating: h.guestRating,
     reviewCount: h.reviewCount,
-    thumbnailUrl: h.imageUrl,
+    thumbnailUrl: resolveHotelImage(h.imageUrl, h.hotelId),
     amenities: h.amenities,
     lowestNightlyPrice: convertFromJpyString(String(h.baseNightlyJpy), currency),
     totalStayPrice: convertFromJpyString(
@@ -484,7 +485,7 @@ export async function mockGetHotelDetail(
     starRating: hotel.starRating,
     guestRating: hotel.guestRating,
     reviewCount: hotel.reviewCount,
-    images: [hotel.imageUrl],
+    images: [resolveHotelImage(hotel.imageUrl, hotel.hotelId)],
     amenities: hotel.amenities,
     roomTypes: [
       {

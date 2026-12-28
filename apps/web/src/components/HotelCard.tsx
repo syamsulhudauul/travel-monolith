@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { MapPin, ShieldCheck, Star } from "lucide-react";
+import { resolveHotelImage } from "@/lib/images";
 import { formatMoney } from "@/lib/money";
 import type { HotelSearchItem } from "@/lib/types";
 
@@ -30,8 +31,16 @@ export function HotelCard({
       <div className="relative h-52 w-full shrink-0 overflow-hidden bg-[#F3F1EC] sm:h-auto sm:w-64">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={hotel.thumbnailUrl}
+          src={resolveHotelImage(hotel.thumbnailUrl, hotel.hotelId)}
           alt={hotel.name}
+          width={800}
+          height={500}
+          onError={(event) => {
+            const img = event.currentTarget;
+            if (img.dataset.fallbackApplied === "true") return;
+            img.dataset.fallbackApplied = "true";
+            img.src = resolveHotelImage(undefined, hotel.hotelId);
+          }}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
         {hotel.availableRooms <= 2 && (

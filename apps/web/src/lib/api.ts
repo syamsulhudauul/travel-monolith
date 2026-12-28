@@ -1,3 +1,4 @@
+import { getAuthHeader } from "./auth";
 import {
   mockCancelBooking,
   mockConfirmBooking,
@@ -30,9 +31,16 @@ import type {
   SimulateRaceResponse,
 } from "./types";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ??
-  "http://localhost:8080";
+const LIVE_FETCH_TIMEOUT_MS = 10000;
+
+export function normalizeApiBaseUrl(raw?: string): string {
+  const base = (raw?.trim() || "http://localhost:8080").replace(/\/+$/, "");
+  return base.replace(/\/api\/v1$/i, "");
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(
+  process.env.NEXT_PUBLIC_API_BASE_URL,
+);
 
 export type ApiMode = "live" | "demo";
 
@@ -65,12 +73,28 @@ export class ApiProblemError extends Error {
   }
 }
 
+export class IndeterminateMutationError extends Error {
+  readonly code = "NETWORK_UNCERTAIN" as const;
+  readonly operation: string;
+  readonly idempotencyKey?: string;
+
+  constructor(operation: string, idempotencyKey?: string, message?: string) {
+    super(
+      message ??
+        `Network or timeout uncertainty during ${operation}; server outcome is uncertain.`,
+    );
+    this.name = "IndeterminateMutationError";
+    this.operation = operation;
+    this.idempotencyKey = idempotencyKey;
+  }
+}
+
 async function fetchJson<T>(
   path: string,
   init?: RequestInit,
 ): Promise<{ data: T; replayed: boolean }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
+  const timeout = setTimeout(() => controller.abort(), LIVE_FETCH_TIMEOUT_MS);
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
@@ -123,6 +147,30 @@ async function withFallback<T>(
     }
     setApiMode("demo");
     return demoCall();
+  }
+}
+
+async function withMutationSafety<T>(
+  operation: string,
+  idempotencyKey: string | undefined,
+  liveCall: () => Promise<{ data: T; replayed: boolean }>,
+  demoCall: () => Promise<{ data: T; meta: ApiCallMeta }>,
+): Promise<{ data: T; meta: ApiCallMeta }> {
+  if (currentMode === "demo") {
+    return demoCall();
+  }
+  try {
+    const res = await liveCall();
+    return { data: res.data, meta: { replayed: res.replayed, mode: "live" } };
+  } catch (err) {
+    if (err instanceof ApiProblemError) {
+      throw err;
+    }
+    throw new IndeterminateMutationError(
+      operation,
+      idempotencyKey,
+      err instanceof Error ? err.message : undefined,
+    );
   }
 }
 
@@ -215,11 +263,16 @@ export async function createHold(
   req: CreateHoldRequest,
   idempotencyKey: string,
 ): Promise<{ data: BookingDto; meta: ApiCallMeta }> {
-  return withFallback(
+  return withMutationSafety(
+    "createHold",
+    idempotencyKey,
     () =>
       fetchJson<BookingDto>("/api/v1/bookings/holds", {
         method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
+        headers: {
+          "Idempotency-Key": idempotencyKey,
+          ...getAuthHeader(),
+        },
         body: JSON.stringify(req),
       }),
     () => mockCreateHold(req, idempotencyKey),
@@ -231,13 +284,18 @@ export async function confirmBooking(
   req: ConfirmBookingRequest,
   idempotencyKey: string,
 ): Promise<{ data: BookingDto; meta: ApiCallMeta }> {
-  return withFallback(
+  return withMutationSafety(
+    "confirmBooking",
+    idempotencyKey,
     () =>
       fetchJson<BookingDto>(
         `/api/v1/bookings/${encodeURIComponent(bookingId)}/confirm`,
         {
           method: "POST",
-          headers: { "Idempotency-Key": idempotencyKey },
+          headers: {
+            "Idempotency-Key": idempotencyKey,
+            ...getAuthHeader(),
+          },
           body: JSON.stringify(req),
         },
       ),
@@ -250,13 +308,18 @@ export async function cancelBooking(
   req: CancelBookingRequest,
   idempotencyKey: string,
 ): Promise<{ data: CancelBookingResponse; meta: ApiCallMeta }> {
-  return withFallback(
+  return withMutationSafety(
+    "cancelBooking",
+    idempotencyKey,
     () =>
       fetchJson<CancelBookingResponse>(
         `/api/v1/bookings/${encodeURIComponent(bookingId)}/cancel`,
         {
           method: "POST",
-          headers: { "Idempotency-Key": idempotencyKey },
+          headers: {
+            "Idempotency-Key": idempotencyKey,
+            ...getAuthHeader(),
+          },
           body: JSON.stringify(req),
         },
       ),
@@ -269,7 +332,14 @@ export async function getBooking(
 ): Promise<{ data: BookingDto; meta: ApiCallMeta }> {
   return withFallback(
     () =>
-      fetchJson<BookingDto>(`/api/v1/bookings/${encodeURIComponent(bookingId)}`),
+      fetchJson<BookingDto>(
+        `/api/v1/bookings/${encodeURIComponent(bookingId)}`,
+        {
+          headers: {
+            ...getAuthHeader(),
+          },
+        },
+      ),
     async () => ({
       data: await mockGetBooking(bookingId),
       meta: { replayed: false, mode: "demo" },
@@ -284,7 +354,12 @@ export async function listBookings(
     ? `?guestEmail=${encodeURIComponent(guestEmail)}`
     : "";
   return withFallback(
-    () => fetchJson<BookingListResponse>(`/api/v1/bookings${qs}`),
+    () =>
+      fetchJson<BookingListResponse>(`/api/v1/bookings${qs}`, {
+        headers: {
+          ...getAuthHeader(),
+        },
+      }),
     async () => ({
       data: await mockListBookings(guestEmail),
       meta: { replayed: false, mode: "demo" },
@@ -308,7 +383,9 @@ export async function getOpsMetrics(): Promise<{
 export async function simulateLastRoomRace(
   req: SimulateRaceRequest,
 ): Promise<{ data: SimulateRaceResponse; meta: ApiCallMeta }> {
-  return withFallback(
+  return withMutationSafety(
+    "simulateLastRoomRace",
+    undefined,
     () =>
       fetchJson<SimulateRaceResponse>("/api/v1/ops/simulate-last-room-race", {
         method: "POST",
