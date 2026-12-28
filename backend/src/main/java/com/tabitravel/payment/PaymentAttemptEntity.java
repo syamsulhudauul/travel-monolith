@@ -89,6 +89,12 @@ public class PaymentAttemptEntity {
         this.updatedAt = now;
     }
 
+    public void markRefundPending(String reason, Instant now) {
+        this.status = PaymentStatus.REFUND_PENDING;
+        this.failureReason = reason;
+        this.updatedAt = now;
+    }
+
     public void markRefunded(String providerEventId, String reason, Instant now) {
         this.status = PaymentStatus.REFUNDED;
         if (providerEventId != null) {

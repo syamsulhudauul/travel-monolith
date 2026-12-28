@@ -4,6 +4,7 @@ import com.tabitravel.common.error.DomainException;
 import com.tabitravel.common.error.ErrorCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -40,9 +41,8 @@ public class BearerAuthFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header != null && header.startsWith(BEARER_PREFIX)) {
-            String token = header.substring(BEARER_PREFIX.length()).trim();
+        String token = extractToken(request);
+        if (token != null) {
             sessionTokenService.verifyToken(token).ifPresent(verified -> {
                 request.setAttribute(AuthContext.ATTR_USER, verified.user());
                 request.setAttribute(AuthContext.ATTR_EXPIRES_AT, verified.expiresAt());
@@ -54,12 +54,34 @@ public class BearerAuthFilter extends OncePerRequestFilter {
                     request,
                     response,
                     null,
-                    new DomainException(ErrorCode.UNAUTHORIZED, "Valid Bearer token is required")
+                    new DomainException(ErrorCode.UNAUTHORIZED, "Valid authentication session is required")
             );
             return;
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private String extractToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header != null && header.startsWith(BEARER_PREFIX)) {
+            String bearer = header.substring(BEARER_PREFIX.length()).trim();
+            if (!bearer.isEmpty()) {
+                return bearer;
+            }
+        }
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (AuthController.SESSION_COOKIE_NAME.equals(cookie.getName())) {
+                    String value = cookie.getValue();
+                    if (value != null && !value.isBlank()) {
+                        return value.trim();
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private boolean requiresAuthentication(HttpServletRequest request) {

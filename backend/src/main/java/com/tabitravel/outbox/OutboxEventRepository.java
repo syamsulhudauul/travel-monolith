@@ -60,6 +60,18 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEventEntity, 
 
     long countByStatus(OutboxStatus status);
 
+    @Modifying
+    @Query("""
+            UPDATE OutboxEventEntity o
+               SET o.status = com.tabitravel.outbox.OutboxStatus.PENDING,
+                   o.retryCount = 0,
+                   o.nextAttemptAt = :now,
+                   o.claimedBy = NULL,
+                   o.claimedUntil = NULL
+             WHERE o.status = com.tabitravel.outbox.OutboxStatus.FAILED
+            """)
+    int replayFailedEvents(@Param("now") Instant now);
+
     Optional<OutboxEventEntity> findFirstByStatusOrderByCreatedAtAsc(OutboxStatus status);
 
     List<OutboxEventEntity> findByAggregateIdOrderByCreatedAtAsc(String aggregateId);

@@ -20,9 +20,17 @@ public class OpsController {
         this.opsService = opsService;
     }
 
+    public record ReplayOutboxResponse(int replayedCount) {
+    }
+
     @GetMapping("/metrics-summary")
     public ResponseEntity<OpsMetricsSummary> getMetricsSummary() {
         return ResponseEntity.ok(opsService.getMetricsSummary());
+    }
+
+    @PostMapping("/outbox/replay-failed")
+    public ResponseEntity<ReplayOutboxResponse> replayFailedOutbox() {
+        return ResponseEntity.ok(new ReplayOutboxResponse(opsService.replayFailedOutbox()));
     }
 
     @PostMapping("/simulate-last-room-race")

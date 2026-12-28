@@ -64,9 +64,10 @@ tabitravel:
   scheduling:
     enabled: ${TABITRAVEL_SCHEDULING_ENABLED:true}
   cors:
-    allowed-origins: ${TABITRAVEL_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${TABITRAVEL_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
   security:
     token-secret: ${TABITRAVEL_TOKEN_SECRET:}
+    cookie-secure: ${TABITRAVEL_COOKIE_SECURE:true}
   payment:
     webhook-secret: ${TABITRAVEL_WEBHOOK_SECRET:}
   ops:
