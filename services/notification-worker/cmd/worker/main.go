@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -67,7 +68,13 @@ func main() {
 	defer func() { _ = src.Close() }()
 	defer func() { _ = dlq.Close() }()
 
-	store := dedup.NewMemoryStore()
+	store, cleanupStore, err := initDedupStore(ctx, cfg, logger)
+	if err != nil {
+		logger.Error("failed to initialize dedup store", "mode", cfg.DedupStoreMode, "error", err)
+		os.Exit(1)
+	}
+	defer cleanupStore()
+
 	proc := pipeline.NewProcessor(src, dlq, store, prov, metrics, logger, pipeline.Options{
 		ShardCount:      cfg.WorkerPartitions,
 		MaxRetries:      cfg.MaxRetries,
@@ -87,4 +94,40 @@ func main() {
 		logger.Error("http server shutdown error", "error", err)
 	}
 	logger.Info("notification worker exited cleanly")
+}
+
+func initDedupStore(ctx context.Context, cfg config.Config, logger *slog.Logger) (dedup.Store, func(), error) {
+	noop := func() {}
+	switch cfg.DedupStoreMode {
+	case "postgres":
+		db, err := sql.Open("pgx", cfg.DedupDatabaseURL)
+		if err != nil {
+			return nil, noop, err
+		}
+		if err := db.PingContext(ctx); err != nil {
+			_ = db.Close()
+			return nil, noop, err
+		}
+		pgStore, err := dedup.NewPostgresStore(db)
+		if err != nil {
+			_ = db.Close()
+			return nil, noop, err
+		}
+		if err := pgStore.EnsureSchema(ctx); err != nil {
+			_ = db.Close()
+			return nil, noop, err
+		}
+		logger.Info("initialized postgres dedup store")
+		return pgStore, func() { _ = db.Close() }, nil
+	case "memory":
+		logger.Warn("initialized volatile in-memory dedup store; do not use in production")
+		return dedup.NewMemoryStore(), noop, nil
+	default:
+		fileStore, err := dedup.NewFileStore(cfg.DedupStorePath)
+		if err != nil {
+			return nil, noop, err
+		}
+		logger.Info("initialized durable file dedup store", "path", cfg.DedupStorePath)
+		return fileStore, noop, nil
+	}
 }

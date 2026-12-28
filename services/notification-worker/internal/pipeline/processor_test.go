@@ -303,3 +303,99 @@ func TestGracefulShutdownDrainsInFlight(t *testing.T) {
 		t.Fatalf("expected all 10 dispatched messages drained, got %d", got)
 	}
 }
+
+type blockingFirstBookingProvider struct {
+	slowBookingID string
+	startedSlow   chan struct{}
+	releaseSlow   chan struct{}
+	finishedFast  chan struct{}
+	onceSlow      sync.Once
+	onceFast      sync.Once
+}
+
+func (p *blockingFirstBookingProvider) Send(ctx context.Context, intent domain.NotificationIntent) (string, error) {
+	if intent.BookingID == p.slowBookingID {
+		p.onceSlow.Do(func() { close(p.startedSlow) })
+		select {
+		case <-p.releaseSlow:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+		return "msg-slow", nil
+	}
+	p.onceFast.Do(func() { close(p.finishedFast) })
+	return "msg-fast", nil
+}
+
+func (p *blockingFirstBookingProvider) Reconcile(context.Context, string) (bool, string, error) {
+	return false, "", nil
+}
+
+// Scenario 7: Contiguous per-partition watermark prevents fast shard (offset 1) from committing before slow shard (offset 0).
+func TestProcessorCommitsContiguouslyAcrossShards(t *testing.T) {
+	src := consumer.NewInMemorySource(64)
+	dlq := consumer.NewInMemoryDLQPublisher()
+	store := dedup.NewMemoryStore()
+	prov := &blockingFirstBookingProvider{
+		slowBookingID: "bkg-alpha",
+		startedSlow:   make(chan struct{}),
+		releaseSlow:   make(chan struct{}),
+		finishedFast:  make(chan struct{}),
+	}
+	metrics := httpserver.NewMetrics()
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	proc := pipeline.NewProcessor(src, dlq, store, prov, metrics, logger, pipeline.Options{
+		ShardCount:      8,
+		MaxRetries:      1,
+		BaseBackoff:     5 * time.Millisecond,
+		ShutdownTimeout: 2 * time.Second,
+		ShardQueueSize:  64,
+	})
+
+	slowPayload := makeEventBytes(t, "evt-slow-0", "bkg-alpha", domain.EventBookingConfirmed)
+	fastPayload := makeEventBytes(t, "evt-fast-1", "bkg-beta", domain.EventBookingConfirmed)
+
+	_ = src.Enqueue(consumer.Message{Topic: "travel.booking.events.v1", Partition: 0, Offset: 0, Key: "bkg-alpha", Value: slowPayload})
+	_ = src.Enqueue(consumer.Message{Topic: "travel.booking.events.v1", Partition: 0, Offset: 1, Key: "bkg-beta", Value: fastPayload})
+	_ = src.Close()
+
+	runDone := make(chan error, 1)
+	go func() {
+		runDone <- proc.Run(context.Background())
+	}()
+
+	select {
+	case <-prov.startedSlow:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for slow booking to start")
+	}
+
+	select {
+	case <-prov.finishedFast:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for fast booking on distinct shard to finish")
+	}
+
+	// Give the fast shard's completion path a moment to run; offset 1 must NOT be committed while offset 0 is blocked.
+	time.Sleep(30 * time.Millisecond)
+	if committed := src.CommittedOffsets(); len(committed) != 0 {
+		close(prov.releaseSlow)
+		<-runDone
+		t.Fatalf("expected 0 committed offsets while offset 0 is in-flight, got %v", committed)
+	}
+
+	close(prov.releaseSlow)
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("proc.Run() error = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for processor completion")
+	}
+
+	committed := src.CommittedOffsets()
+	if len(committed) != 1 || committed[0] != 1 {
+		t.Fatalf("expected single contiguous commit advancing to offset 1, got %v", committed)
+	}
+}

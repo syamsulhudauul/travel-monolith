@@ -10,6 +10,7 @@ import (
 
 // Config holds all runtime configuration for the notification edge worker.
 type Config struct {
+	AppEnv           string
 	KafkaBrokers     []string
 	KafkaTopic       string
 	KafkaDLQTopic    string
@@ -23,11 +24,15 @@ type Config struct {
 	RetryBaseBackoff time.Duration
 	ProviderMode     string
 	ShutdownTimeout  time.Duration
+	DedupStoreMode   string
+	DedupStorePath   string
+	DedupDatabaseURL string
 }
 
 // Load reads configuration from environment variables with sensible defaults.
 func Load() (Config, error) {
 	cfg := Config{
+		AppEnv:           strings.ToLower(getEnv("APP_ENV", "development")),
 		KafkaBrokers:     parseCSV(os.Getenv("KAFKA_BROKERS")),
 		KafkaTopic:       getEnv("KAFKA_TOPIC", "travel.booking.events.v1"),
 		KafkaDLQTopic:    getEnv("KAFKA_DLQ_TOPIC", "travel.booking.events.v1.dlq"),
@@ -41,6 +46,9 @@ func Load() (Config, error) {
 		RetryBaseBackoff: getEnvDuration("RETRY_BASE_BACKOFF", 50*time.Millisecond),
 		ProviderMode:     strings.ToLower(getEnv("PROVIDER_MODE", "mock")),
 		ShutdownTimeout:  getEnvDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		DedupStoreMode:   strings.ToLower(getEnv("DEDUP_STORE_MODE", "file")),
+		DedupStorePath:   getEnv("DEDUP_STORE_PATH", "./data/dedup-state.json"),
+		DedupDatabaseURL: strings.TrimSpace(os.Getenv("DEDUP_DATABASE_URL")),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -51,6 +59,26 @@ func Load() (Config, error) {
 
 // Validate checks that configuration values are within sane bounds.
 func (c Config) Validate() error {
+	appEnv := strings.ToLower(strings.TrimSpace(c.AppEnv))
+	if appEnv == "" {
+		appEnv = "development"
+	}
+	if appEnv != "development" && appEnv != "production" {
+		return fmt.Errorf("APP_ENV must be 'development' or 'production', got %q", c.AppEnv)
+	}
+	dedupMode := strings.ToLower(strings.TrimSpace(c.DedupStoreMode))
+	if dedupMode != "file" && dedupMode != "postgres" && dedupMode != "memory" {
+		return fmt.Errorf("DEDUP_STORE_MODE must be 'file', 'postgres', or 'memory', got %q", c.DedupStoreMode)
+	}
+	if appEnv == "production" && dedupMode == "memory" {
+		return fmt.Errorf("DEDUP_STORE_MODE='memory' is forbidden when APP_ENV='production'; use 'file' or 'postgres'")
+	}
+	if dedupMode == "file" && strings.TrimSpace(c.DedupStorePath) == "" {
+		return fmt.Errorf("DEDUP_STORE_PATH must not be empty when DEDUP_STORE_MODE='file'")
+	}
+	if dedupMode == "postgres" && strings.TrimSpace(c.DedupDatabaseURL) == "" {
+		return fmt.Errorf("DEDUP_DATABASE_URL must be set when DEDUP_STORE_MODE='postgres'")
+	}
 	if c.WorkerPartitions < 1 {
 		return fmt.Errorf("WORKER_PARTITIONS must be >= 1, got %d", c.WorkerPartitions)
 	}

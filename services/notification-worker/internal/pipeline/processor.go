@@ -31,13 +31,14 @@ type Options struct {
 // Processor consumes booking events, shards them by bookingId for strict per-booking
 // serial ordering, and executes idempotent delivery with timeout reconciliation and DLQ routing.
 type Processor struct {
-	consumer consumer.Consumer
-	dlq      consumer.DLQPublisher
-	store    dedup.Store
-	provider provider.NotificationProvider
-	metrics  *httpserver.Metrics
-	logger   *slog.Logger
-	opts     Options
+	consumer  consumer.Consumer
+	dlq       consumer.DLQPublisher
+	store     dedup.Store
+	provider  provider.NotificationProvider
+	metrics   *httpserver.Metrics
+	logger    *slog.Logger
+	opts      Options
+	watermark *PartitionWatermarkTracker
 }
 
 // NewProcessor constructs a Processor with all hexagonal ports wired.
@@ -69,13 +70,14 @@ func NewProcessor(
 		logger = slog.New(slog.NewJSONHandler(io.Discard, nil))
 	}
 	return &Processor{
-		consumer: c,
-		dlq:      dlq,
-		store:    store,
-		provider: prov,
-		metrics:  metrics,
-		logger:   logger,
-		opts:     opts,
+		consumer:  c,
+		dlq:       dlq,
+		store:     store,
+		provider:  prov,
+		metrics:   metrics,
+		logger:    logger,
+		opts:      opts,
+		watermark: NewPartitionWatermarkTracker(),
 	}
 }
 
@@ -114,6 +116,7 @@ func (p *Processor) Run(ctx context.Context) error {
 			break
 		}
 
+		p.watermark.Track(msg)
 		shardIdx := p.shardForMessage(msg)
 		shards[shardIdx] <- msg
 	}
@@ -200,7 +203,7 @@ func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
 			"bookingId", event.BookingID,
 			"correlationId", event.CorrelationID,
 		)
-		p.commitOffset(ctx, msg, event.EventID)
+		p.completeAndCommit(ctx, msg, event.EventID)
 		return
 	}
 
@@ -218,7 +221,7 @@ func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
 			"bookingId", event.BookingID,
 			"correlationId", event.CorrelationID,
 		)
-		p.commitOffset(ctx, msg, event.EventID)
+		p.completeAndCommit(ctx, msg, event.EventID)
 		return
 	}
 
@@ -256,7 +259,7 @@ func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
 		"providerMsgId", msgID,
 		"attempts", attempts,
 	)
-	p.commitOffset(ctx, msg, event.EventID)
+	p.completeAndCommit(ctx, msg, event.EventID)
 }
 
 func (p *Processor) deliverWithRetryAndReconcile(ctx context.Context, intent domain.NotificationIntent) (string, int, error) {
@@ -333,7 +336,17 @@ func (p *Processor) sendToDLQAndCommit(ctx context.Context, msg consumer.Message
 	}
 	p.metrics.DLQTotal.Inc()
 	p.metrics.ProcessedTotal.WithLabelValues(eventType, "dlq").Inc()
-	p.commitOffset(ctx, msg, msg.Key)
+	p.completeAndCommit(ctx, msg, msg.Key)
+}
+
+func (p *Processor) completeAndCommit(ctx context.Context, msg consumer.Message, ref string) {
+	p.watermark.WithPartitionCommitLock(msg.Topic, msg.Partition, func() {
+		commitMsg := p.watermark.Complete(msg)
+		if commitMsg == nil {
+			return
+		}
+		p.commitOffset(ctx, *commitMsg, ref)
+	})
 }
 
 func (p *Processor) commitOffset(ctx context.Context, msg consumer.Message, ref string) {
