@@ -1,0 +1,622 @@
+openapi: 3.1.0
+info:
+  title: TabiTravel API
+  version: 1.0.0
+  description: Canonical REST API contract for the TabiTravel modular monolith (`/api/v1`).
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Backend
+paths:
+  /health:
+    get:
+      summary: Health and dependency status
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /search/hotels:
+    get:
+      summary: Search available hotels with filters and caching
+      operationId: searchHotels
+      parameters:
+        - name: city
+          in: query
+          schema: { type: string }
+        - name: prefecture
+          in: query
+          schema: { type: string }
+        - name: checkIn
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: checkOut
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: guests
+          in: query
+          schema: { type: integer, default: 2, minimum: 1 }
+        - name: rooms
+          in: query
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: minPrice
+          in: query
+          schema: { type: string }
+        - name: maxPrice
+          in: query
+          schema: { type: string }
+        - name: minRating
+          in: query
+          schema: { type: number }
+        - name: amenities
+          in: query
+          schema: { type: string, description: Comma-separated amenity codes }
+        - name: cancellationType
+          in: query
+          schema:
+            type: string
+            enum: [FREE_UNTIL_CUTOFF, PARTIAL_REFUND, NON_REFUNDABLE]
+        - name: currency
+          in: query
+          schema:
+            $ref: "#/components/schemas/CurrencyCode"
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [RECOMMENDED, PRICE_ASC, PRICE_DESC, RATING_DESC]
+            default: RECOMMENDED
+        - name: page
+          in: query
+          schema: { type: integer, default: 0, minimum: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, default: 12, minimum: 1, maximum: 50 }
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelSearchResponse"
+        "400":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /hotels/{hotelId}:
+    get:
+      summary: Get hotel details, room types, rate plans, and recent reviews
+      operationId: getHotelDetail
+      parameters:
+        - name: hotelId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: checkIn
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: checkOut
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: guests
+          in: query
+          schema: { type: integer, default: 2 }
+        - name: rooms
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: currency
+          in: query
+          schema:
+            $ref: "#/components/schemas/CurrencyCode"
+      responses:
+        "200":
+          description: Hotel detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelDetailDto"
+        "404":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /quotes/validate:
+    post:
+      summary: Revalidate live price, promotion, and availability before checkout
+      operationId: validateQuote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteValidateRequest"
+      responses:
+        "200":
+          description: Quote validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteValidateResponse"
+        "400":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /bookings/holds:
+    post:
+      summary: Create an inventory hold and booking in HOLD status
+      operationId: createBookingHold
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+        - $ref: "#/components/parameters/CallerIdHeader"
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHoldRequest"
+      responses:
+        "201":
+          description: Hold created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDto"
+        "200":
+          description: Idempotent replay
+          headers:
+            X-Idempotency-Replayed:
+              schema: { type: boolean }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDto"
+        "409":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /bookings/{bookingId}/confirm:
+    post:
+      summary: Confirm a held booking via out-of-TX payment
+      operationId: confirmBooking
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmBookingRequest"
+      responses:
+        "200":
+          description: Booking confirmed or payment pending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDto"
+        "402":
+          $ref: "#/components/responses/ProblemDetailResponse"
+        "409":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /bookings/{bookingId}/cancel:
+    post:
+      summary: Cancel a booking and evaluate refund policy
+      operationId: cancelBooking
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+        - $ref: "#/components/parameters/CorrelationIdHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string }
+      responses:
+        "200":
+          description: Booking cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelBookingResponse"
+        "409":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /bookings/{bookingId}:
+    get:
+      summary: Get booking by ID
+      operationId: getBooking
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Booking details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDto"
+        "404":
+          $ref: "#/components/responses/ProblemDetailResponse"
+  /bookings:
+    get:
+      summary: List bookings by guest email
+      operationId: listBookingsByGuestEmail
+      parameters:
+        - name: guestEmail
+          in: query
+          required: true
+          schema: { type: string, format: email }
+      responses:
+        "200":
+          description: Booking list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BookingDto"
+                  total:
+                    type: integer
+  /payments/webhooks:
+    post:
+      summary: Payment provider webhook callback
+      operationId: handlePaymentWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentWebhookRequest"
+      responses:
+        "200":
+          description: Webhook processed
+  /ops/metrics-summary:
+    get:
+      summary: Operational metrics summary
+      operationId: getOpsMetricsSummary
+      responses:
+        "200":
+          description: Ops summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsMetricsSummary"
+  /ops/simulate-last-room-race:
+    post:
+      summary: Run concurrent last-room booking race lab
+      operationId: simulateLastRoomRace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulateRaceRequest"
+      responses:
+        "200":
+          description: Race simulation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulateRaceResponse"
+components:
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string }
+    CallerIdHeader:
+      name: X-Caller-Id
+      in: header
+      required: false
+      schema: { type: string }
+    CorrelationIdHeader:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema: { type: string }
+  responses:
+    ProblemDetailResponse:
+      description: RFC 7807 ProblemDetail error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+  schemas:
+    CurrencyCode:
+      type: string
+      enum: [JPY, USD, IDR]
+      default: JPY
+    MoneyDto:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          example: "24500.00"
+        currency:
+          $ref: "#/components/schemas/CurrencyCode"
+    HealthResponse:
+      type: object
+      required: [status, version, profile, dependencies]
+      properties:
+        status: { type: string, example: UP }
+        version: { type: string, example: 0.1.0-SNAPSHOT }
+        profile: { type: string, example: standalone }
+        dependencies:
+          type: object
+          properties:
+            database: { type: string }
+            cache: { type: string }
+            broker: { type: string }
+    HotelSearchItem:
+      type: object
+      required: [hotelId, slug, name, city, prefecture, starRating, guestRating, reviewCount, lowestNightlyPrice, totalStayPrice, availableRooms]
+      properties:
+        hotelId: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        city: { type: string }
+        prefecture: { type: string }
+        starRating: { type: integer }
+        guestRating: { type: number }
+        reviewCount: { type: integer }
+        thumbnailUrl: { type: string }
+        amenities:
+          type: array
+          items: { type: string }
+        lowestNightlyPrice:
+          $ref: "#/components/schemas/MoneyDto"
+        totalStayPrice:
+          $ref: "#/components/schemas/MoneyDto"
+        availableRooms: { type: integer }
+        cancellationType: { type: string }
+        highlights:
+          type: array
+          items: { type: string }
+    HotelSearchResponse:
+      type: object
+      required: [items, page, size, totalElements, totalPages, cacheStatus, searchLatencyMs]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HotelSearchItem"
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer }
+        totalPages: { type: integer }
+        cacheStatus: { type: string, enum: [HIT, MISS, BYPASS] }
+        searchLatencyMs: { type: integer }
+    ReviewDto:
+      type: object
+      properties:
+        reviewId: { type: string }
+        guestName: { type: string }
+        rating: { type: number }
+        title: { type: string }
+        comment: { type: string }
+        stayedAt: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+    RatePlanQuoteDto:
+      type: object
+      properties:
+        ratePlanId: { type: string }
+        name: { type: string }
+        boardType: { type: string }
+        cancellationType: { type: string }
+        freeCancellationCutoffUtc: { type: string, format: date-time }
+        freeCancellationCutoffHotelLocal: { type: string }
+        hotelTimezone: { type: string }
+        nightlyBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              price: { $ref: "#/components/schemas/MoneyDto" }
+        subtotal: { $ref: "#/components/schemas/MoneyDto" }
+        taxes: { $ref: "#/components/schemas/MoneyDto" }
+        total: { $ref: "#/components/schemas/MoneyDto" }
+        fxRateApplied: { type: string }
+        fxCapturedAt: { type: string, format: date-time }
+    RoomTypeDetailDto:
+      type: object
+      properties:
+        roomTypeId: { type: string }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        maxGuests: { type: integer }
+        bedConfig: { type: string }
+        sizeSqm: { type: integer }
+        availableRooms: { type: integer }
+        ratePlans:
+          type: array
+          items: { $ref: "#/components/schemas/RatePlanQuoteDto" }
+    HotelDetailDto:
+      type: object
+      properties:
+        hotelId: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        description: { type: string }
+        city: { type: string }
+        prefecture: { type: string }
+        address: { type: string }
+        timezone: { type: string }
+        starRating: { type: integer }
+        guestRating: { type: number }
+        reviewCount: { type: integer }
+        images:
+          type: array
+          items: { type: string }
+        amenities:
+          type: array
+          items: { type: string }
+        roomTypes:
+          type: array
+          items: { $ref: "#/components/schemas/RoomTypeDetailDto" }
+        recentReviews:
+          type: array
+          items: { $ref: "#/components/schemas/ReviewDto" }
+    QuoteValidateRequest:
+      type: object
+      required: [hotelId, roomTypeId, ratePlanId, checkIn, checkOut, rooms, guests, currency]
+      properties:
+        hotelId: { type: string }
+        roomTypeId: { type: string }
+        ratePlanId: { type: string }
+        checkIn: { type: string, format: date }
+        checkOut: { type: string, format: date }
+        rooms: { type: integer, minimum: 1 }
+        guests: { type: integer, minimum: 1 }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        promoCode: { type: string }
+        expectedTotalAmount: { type: string }
+    QuoteValidateResponse:
+      type: object
+      properties:
+        quoteId: { type: string }
+        valid: { type: boolean }
+        priceChanged: { type: boolean }
+        previousTotal: { $ref: "#/components/schemas/MoneyDto" }
+        currentTotal: { $ref: "#/components/schemas/MoneyDto" }
+        discount: { $ref: "#/components/schemas/MoneyDto" }
+        promoApplied: { type: string }
+        availabilityOk: { type: boolean }
+        freeCancellationCutoffUtc: { type: string, format: date-time }
+        termsSummary: { type: string }
+        expiresAt: { type: string, format: date-time }
+    CreateHoldRequest:
+      type: object
+      required: [hotelId, roomTypeId, ratePlanId, checkIn, checkOut, rooms, guests, currency, expectedTotalAmount, guestName, guestEmail]
+      properties:
+        hotelId: { type: string }
+        roomTypeId: { type: string }
+        ratePlanId: { type: string }
+        checkIn: { type: string, format: date }
+        checkOut: { type: string, format: date }
+        rooms: { type: integer, minimum: 1 }
+        guests: { type: integer, minimum: 1 }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        promoCode: { type: string }
+        expectedTotalAmount: { type: string }
+        guestName: { type: string }
+        guestEmail: { type: string, format: email }
+        lockStrategy: { type: string, enum: [CONDITIONAL, PESSIMISTIC], default: CONDITIONAL }
+    ConfirmBookingRequest:
+      type: object
+      required: [expectedVersion, paymentMethodToken]
+      properties:
+        expectedVersion: { type: integer, format: int64 }
+        paymentMethodToken: { type: string }
+        simulatePaymentOutcome: { type: string, enum: [SUCCESS, DECLINED, TIMEOUT] }
+    BookingDto:
+      type: object
+      properties:
+        bookingId: { type: string }
+        bookingReference: { type: string }
+        hotelId: { type: string }
+        hotelName: { type: string }
+        roomTypeId: { type: string }
+        roomTypeName: { type: string }
+        ratePlanId: { type: string }
+        ratePlanName: { type: string }
+        checkIn: { type: string, format: date }
+        checkOut: { type: string, format: date }
+        roomsCount: { type: integer }
+        guestsCount: { type: integer }
+        status: { type: string, enum: [HOLD, PAYMENT_PENDING, CONFIRMED, EXPIRED, CANCELLED] }
+        guestName: { type: string }
+        guestEmail: { type: string }
+        total: { $ref: "#/components/schemas/MoneyDto" }
+        fxRateApplied: { type: string }
+        cancellationType: { type: string }
+        freeCancellationCutoffUtc: { type: string, format: date-time }
+        holdExpiresAt: { type: string, format: date-time }
+        version: { type: integer, format: int64 }
+        paymentAttemptId: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CancelBookingResponse:
+      type: object
+      properties:
+        booking: { $ref: "#/components/schemas/BookingDto" }
+        cancellationDecision:
+          type: object
+          properties:
+            outcome: { type: string, enum: [REFUND, DENIED] }
+            refundAmount: { $ref: "#/components/schemas/MoneyDto" }
+            penaltyAmount: { $ref: "#/components/schemas/MoneyDto" }
+            reason: { type: string }
+            evaluatedAtUtc: { type: string, format: date-time }
+    PaymentWebhookRequest:
+      type: object
+      required: [providerAttemptId, providerEventId, status]
+      properties:
+        providerAttemptId: { type: string }
+        providerEventId: { type: string }
+        status: { type: string, enum: [CAPTURED, FAILED, VOIDED] }
+    OpsMetricsSummary:
+      type: object
+      properties:
+        outboxPendingCount: { type: integer, format: int64 }
+        outboxOldestAgeSeconds: { type: number }
+        activeHoldsCount: { type: integer, format: int64 }
+        confirmedBookingsCount: { type: integer, format: int64 }
+        cacheHits: { type: integer, format: int64 }
+        cacheMisses: { type: integer, format: int64 }
+        dbPoolActive: { type: integer }
+        dbPoolMax: { type: integer }
+    SimulateRaceRequest:
+      type: object
+      properties:
+        roomTypeId: { type: string }
+        stayDate: { type: string, format: date }
+        concurrentRequests: { type: integer, minimum: 2, maximum: 25, default: 10 }
+        lockStrategy: { type: string, enum: [CONDITIONAL, PESSIMISTIC], default: CONDITIONAL }
+    SimulateRaceResponse:
+      type: object
+      properties:
+        roomTypeId: { type: string }
+        stayDate: { type: string, format: date }
+        lockStrategy: { type: string }
+        requested: { type: integer }
+        succeeded: { type: integer }
+        soldOut: { type: integer }
+        errors: { type: integer }
+        oversold: { type: integer }
+        durationMs: { type: integer, format: int64 }
+        outcomes:
+          type: array
+          items:
+            type: object
+            properties:
+              attempt: { type: integer }
+              status: { type: string }
+              bookingReference: { type: string }
+              errorCode: { type: string }
+    ProblemDetail:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errorCode: { type: string }
+        correlationId: { type: string }
+        details: { type: object, additionalProperties: true }
