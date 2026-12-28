@@ -19,6 +19,20 @@
   --amber-soft: rgba(180, 83, 9, 0.10);
   --shadow-sm: 0 1px 2px rgba(23, 23, 23, 0.05);
   --shadow-md: 0 6px 20px rgba(23, 23, 23, 0.06);
+  --diagram-bg: #F2EFE9;
+  --diagram-dot: #C8C2B8;
+  --diagram-border: #D6D1C7;
+  --node-fill: #FFFFFF;
+  --node-stroke: #94A3B8;
+  --node-title: #0F172A;
+  --node-meta: #475569;
+  --edge-stroke: #64748B;
+  --edge-active: #BF0000;
+  --chip-fill: #FFFFFF;
+  --chip-border: #CBD5E1;
+  --chip-text: #334155;
+  --halo-active: rgba(191, 0, 0, 0.16);
+  --halo-neighbor: rgba(191, 0, 0, 0.10);
   --radius: 12px;
   --radius-sm: 8px;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", sans-serif;
@@ -47,6 +61,20 @@
   --amber-soft: rgba(251, 191, 36, 0.14);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --diagram-bg: #141418;
+  --diagram-dot: #2E2E38;
+  --diagram-border: #2C2C34;
+  --node-fill: #1E1E24;
+  --node-stroke: #52525B;
+  --node-title: #F4F4F5;
+  --node-meta: #A1A1AA;
+  --edge-stroke: #94A3B8;
+  --edge-active: #F87171;
+  --chip-fill: #1A1A1E;
+  --chip-border: #3F3F4A;
+  --chip-text: #E4E4E7;
+  --halo-active: rgba(248, 113, 113, 0.22);
+  --halo-neighbor: rgba(248, 113, 113, 0.14);
 }
 
 *, *::before, *::after {
@@ -552,9 +580,55 @@ pre {
   gap: 6px;
 }
 
-.svg-stage {
+.diagram-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
   background: var(--surface);
-  padding: 12px;
+  border-bottom: 1px solid var(--diagram-border);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.legend-line {
+  display: inline-block;
+  width: 22px;
+  height: 0;
+  border-top: 2px solid var(--edge-stroke);
+}
+
+.legend-line-dashed {
+  border-top-style: dashed;
+}
+
+.legend-crowsfoot {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--edge-stroke);
+}
+
+.svg-stage {
+  background-color: var(--diagram-bg);
+  background-image: radial-gradient(var(--diagram-dot) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+  padding: 14px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   min-width: 0;
@@ -624,14 +698,29 @@ pre {
 
 .svg-node {
   cursor: pointer;
-  transition: opacity 0.2s ease, transform 0.15s ease;
+  transition: opacity 0.2s ease;
+}
+
+.svg-node .node-halo {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 4;
+  transition: stroke 0.15s ease;
 }
 
 .svg-node rect.node-box {
-  fill: var(--surface);
-  stroke: var(--border-strong);
+  fill: var(--node-fill);
+  stroke: var(--node-stroke);
   stroke-width: 1.5;
-  rx: 10;
+  transition: stroke 0.15s ease, stroke-width 0.15s ease;
+}
+
+.svg-node .node-title {
+  fill: var(--node-title);
+}
+
+.svg-node .node-meta {
+  fill: var(--node-meta);
 }
 
 .svg-node:hover rect.node-box {
@@ -639,36 +728,76 @@ pre {
   stroke-width: 2;
 }
 
+.svg-node.neighbor rect.node-box {
+  stroke: var(--edge-active);
+  stroke-width: 1.8;
+}
+
+.svg-node.neighbor .node-halo {
+  stroke: var(--halo-neighbor);
+}
+
 .svg-node.selected rect.node-box {
-  stroke: var(--accent);
-  stroke-width: 2.5;
-  fill: var(--accent-soft);
+  stroke: var(--edge-active);
+  stroke-width: 2.3;
+  fill: var(--node-fill);
+}
+
+.svg-node.selected .node-halo {
+  stroke: var(--halo-active);
 }
 
 .svg-node.dimmed {
-  opacity: 0.24;
+  opacity: 0.28;
 }
 
 .svg-edge {
-  stroke: var(--border-strong);
-  stroke-width: 1.6;
-  fill: none;
   transition: opacity 0.2s ease;
 }
 
-.svg-edge.animated {
-  stroke-dasharray: 6 5;
-  animation: flowDash 1.4s linear infinite;
+.svg-edge path.edge-path {
+  fill: none;
+  stroke: var(--edge-stroke);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s ease, stroke-width 0.15s ease;
+}
+
+.svg-edge.is-async path.edge-path {
+  stroke-dasharray: 6 4;
+}
+
+.svg-edge.is-highlighted path.edge-path {
+  stroke: var(--edge-active);
+  stroke-width: 2.6;
 }
 
 .svg-edge.dimmed {
-  opacity: 0.15;
+  opacity: 0.28;
 }
 
-@keyframes flowDash {
-  to {
-    stroke-dashoffset: -22;
-  }
+.edge-chip rect {
+  fill: var(--chip-fill);
+  stroke: var(--chip-border);
+  stroke-width: 1;
+  transition: stroke 0.15s ease;
+}
+
+.edge-chip text {
+  fill: var(--chip-text);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  transition: fill 0.15s ease;
+}
+
+.svg-edge.is-highlighted .edge-chip rect {
+  stroke: var(--edge-active);
+}
+
+.svg-edge.is-highlighted .edge-chip text {
+  fill: var(--edge-active);
 }
 
 /* Inspector */
@@ -954,6 +1083,9 @@ tr:last-child td {
   -webkit-overflow-scrolling: touch;
   flex: 1;
   min-height: 0;
+  background-color: var(--diagram-bg);
+  background-image: radial-gradient(var(--diagram-dot) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
 }
 
 .diagram-modal-body svg {

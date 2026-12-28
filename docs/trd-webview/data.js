@@ -15,9 +15,10 @@ export const TOPOLOGY_NODES = [
     id: "web",
     title: "Browser / Next.js 15",
     subtitle: "Port :3000 · App Router",
+    domain: "infra",
     layer: "read",
     layers: ["read", "write"],
-    x: 20, y: 126, w: 205, h: 78,
+    x: 20, y: 126, w: 195, h: 78,
     role: "Server & client UI for hotel search, quote revalidation, HttpOnly cookie auth, checkout, and Ops Lab.",
     files: [
       { label: "apps/web/src/lib/api.ts", path: "apps/web/src/lib/api.ts" },
@@ -37,9 +38,10 @@ export const TOPOLOGY_NODES = [
     id: "monolith",
     title: "Spring Boot Monolith",
     subtitle: "Port :8080 · Java 25",
+    domain: "booking",
     layer: "write",
     layers: ["read", "write"],
-    x: 275, y: 126, w: 215, h: 78,
+    x: 320, y: 126, w: 210, h: 78,
     role: "Core domain modules (catalog, search, pricing, review, inventory, booking, payment, outbox, batch, ops) communicating via common.port.*.",
     files: [
       { label: "backend/pom.xml", path: "backend/pom.xml" },
@@ -58,9 +60,10 @@ export const TOPOLOGY_NODES = [
     id: "redis",
     title: "Redis 7 Singleflight",
     subtitle: "Port :6379 · SCAN + Jitter",
+    domain: "catalog",
     layer: "read",
     layers: ["read"],
-    x: 545, y: 24, w: 220, h: 72,
+    x: 635, y: 24, w: 215, h: 72,
     role: "Distributed search cache with +/-15% TTL jitter and in-process CompletableFuture singleflight miss coalescing.",
     files: [
       { label: "docs/adr/0005", path: "docs/adr/0005-search-cache-singleflight-and-checkout-revalidation.md" }
@@ -77,9 +80,10 @@ export const TOPOLOGY_NODES = [
     id: "postgres",
     title: "PostgreSQL 16 (Primary)",
     subtitle: "Port :5432 · Flyway V1–V7",
+    domain: "inventory",
     layer: "write",
     layers: ["read", "write", "async"],
-    x: 545, y: 126, w: 220, h: 78,
+    x: 635, y: 126, w: 215, h: 78,
     role: "ACID store for catalog, room_inventory, bookings, idempotency_records, payment_attempts, webhook_events, outbox_events, users, and Go dedup tables.",
     files: [
       { label: "V1__catalog_schema.sql", path: "backend/src/main/resources/db/migration/V1__catalog_schema.sql" },
@@ -99,9 +103,10 @@ export const TOPOLOGY_NODES = [
     id: "outbox",
     title: "Outbox Relay",
     subtitle: "3-Phase Lease · Non-TX Publish",
+    domain: "ops",
     layer: "async",
     layers: ["async"],
-    x: 545, y: 242, w: 220, h: 72,
+    x: 635, y: 248, w: 215, h: 72,
     role: "Claims pending outbox_events via atomic DB lease (claimed_by, claimed_until), publishes outside TX, then marks PUBLISHED or schedules retry.",
     files: [
       { label: "V4__outbox_and_batch.sql", path: "backend/src/main/resources/db/migration/V4__outbox_and_batch.sql" },
@@ -119,9 +124,10 @@ export const TOPOLOGY_NODES = [
     id: "kafka",
     title: "Redpanda / Kafka",
     subtitle: "Port :19092 · Key = bookingId",
+    domain: "infra",
     layer: "async",
     layers: ["async"],
-    x: 820, y: 126, w: 215, h: 78,
+    x: 955, y: 126, w: 210, h: 78,
     role: "Topic travel.booking.events.v1 (partitioned by bookingId for strict per-booking ordering) + travel.booking.events.v1.dlq.",
     files: [
       { label: "booking-events.v1.json", path: "contracts/events/booking-events.v1.json" }
@@ -138,9 +144,10 @@ export const TOPOLOGY_NODES = [
     id: "worker",
     title: "Go 1.27 Edge Worker",
     subtitle: "Port :8090 · pgx Dedup",
+    domain: "ops",
     layer: "async",
     layers: ["async"],
-    x: 820, y: 242, w: 215, h: 72,
+    x: 955, y: 248, w: 210, h: 72,
     role: "Consumes Kafka shards by bookingId, deduplicates via shared PostgreSQL pgx store, advances commit-confirmed contiguous partition watermark.",
     files: [
       { label: "postgres_store.go", path: "services/notification-worker/internal/dedup/postgres_store.go" },
@@ -158,9 +165,10 @@ export const TOPOLOGY_NODES = [
     id: "providers",
     title: "HTTP / SMTP + Mailpit",
     subtitle: "SMTP :1025 · UI :8025",
+    domain: "infra",
     layer: "async",
     layers: ["async"],
-    x: 1080, y: 175, w: 200, h: 78,
+    x: 1260, y: 175, w: 195, h: 78,
     role: "Notification delivery sinks: HTTPProvider (with idempotency header) and SMTP/Mailpit at-least-once boundary.",
     files: [
       { label: "docs/runbooks/kafka-lag-and-dlq.md", path: "docs/runbooks/kafka-lag-and-dlq.md" }
@@ -174,9 +182,10 @@ export const TOPOLOGY_NODES = [
     id: "observability",
     title: "Prometheus & Grafana",
     subtitle: "Prom :9090 · Grafana :3001",
+    domain: "infra",
     layer: "obs",
     layers: ["obs"],
-    x: 275, y: 242, w: 215, h: 72,
+    x: 320, y: 248, w: 210, h: 72,
     role: "Scrapes Spring Boot Actuator (/actuator/prometheus) and Go worker (:8090/metrics); renders provisioned tabitravel-overview dashboard.",
     files: [
       { label: "infra/prometheus/prometheus.yml", path: "infra/prometheus/prometheus.yml" },
@@ -190,16 +199,16 @@ export const TOPOLOGY_NODES = [
 ];
 
 export const TOPOLOGY_EDGES = [
-  { from: "web", to: "monolith", label: "REST + Cookie/Bearer", layers: ["read", "write"] },
-  { from: "monolith", to: "redis", label: "Singleflight + SCAN", layers: ["read"] },
-  { from: "monolith", to: "postgres", label: "ACID SQL / HikariCP", layers: ["read", "write"] },
-  { from: "postgres", to: "outbox", label: "Lease Claim", layers: ["async"] },
-  { from: "outbox", to: "kafka", label: "Non-TX Publish", layers: ["async"] },
-  { from: "kafka", to: "worker", label: "Key=bookingId", layers: ["async"] },
-  { from: "worker", to: "postgres", label: "pgx Dedup", layers: ["async"] },
-  { from: "worker", to: "providers", label: "HTTP / SMTP", layers: ["async"] },
-  { from: "monolith", to: "observability", label: "/actuator/prometheus", layers: ["obs"] },
-  { from: "worker", to: "observability", label: ":8090/metrics", layers: ["obs"] }
+  { from: "web", to: "monolith", label: "REST + Auth", kind: "sync", layers: ["read", "write"] },
+  { from: "monolith", to: "redis", label: "Singleflight", kind: "sync", layers: ["read"] },
+  { from: "monolith", to: "postgres", label: "ACID SQL", kind: "sync", layers: ["read", "write"] },
+  { from: "postgres", to: "outbox", label: "Lease Claim", kind: "async", layers: ["async"] },
+  { from: "outbox", to: "kafka", label: "Non-TX Publish", kind: "async", layers: ["async"] },
+  { from: "kafka", to: "worker", label: "Key=bookingId", kind: "async", layers: ["async"] },
+  { from: "worker", to: "postgres", label: "pgx Dedup", kind: "async", layers: ["async"] },
+  { from: "worker", to: "providers", label: "HTTP / SMTP", kind: "async", layers: ["async"] },
+  { from: "monolith", to: "observability", label: "/actuator/prom", kind: "async", layers: ["obs"] },
+  { from: "worker", to: "observability", label: ":8090/metrics", kind: "async", layers: ["obs"] }
 ];
 
 export const SCHEMA_TABLES = [
@@ -513,15 +522,15 @@ export const SCHEMA_TABLES = [
 ];
 
 export const SCHEMA_EDGES = [
-  { from: "hotels", to: "room_types" },
-  { from: "room_types", to: "rate_plans" },
-  { from: "hotels", to: "hotel_amenities" },
-  { from: "hotels", to: "reviews" },
-  { from: "room_types", to: "room_inventory" },
-  { from: "room_types", to: "bookings" },
-  { from: "rate_plans", to: "bookings" },
-  { from: "bookings", to: "booking_nights" },
-  { from: "bookings", to: "payment_attempts" }
+  { from: "hotels", to: "room_types", cardinality: "1:N" },
+  { from: "room_types", to: "rate_plans", cardinality: "1:N" },
+  { from: "hotels", to: "hotel_amenities", cardinality: "1:N" },
+  { from: "hotels", to: "reviews", cardinality: "1:N" },
+  { from: "room_types", to: "room_inventory", cardinality: "1:N" },
+  { from: "room_types", to: "bookings", cardinality: "1:N" },
+  { from: "rate_plans", to: "bookings", cardinality: "1:N" },
+  { from: "bookings", to: "booking_nights", cardinality: "1:N" },
+  { from: "bookings", to: "payment_attempts", cardinality: "1:N" }
 ];
 
 export const REQUEST_FLOWS = [

@@ -1,10 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TabiTravel — Interactive Technical Requirements &amp; Architecture Document</title>
   <meta name="description" content="Interactive TRD &amp; Architecture WebView for TabiTravel: Java 25 modular monolith, Go 1.27 edge worker, Next.js 15 frontend, PostgreSQL 16 schema, and ADRs 0001-0008." />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("tabitravel-trd-theme") === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -83,7 +92,7 @@
         <div class="split-panel">
           <div class="diagram-card">
             <div class="diagram-toolbar">
-              <span class="diagram-toolbar-label">Interactive Topology · Click any node</span>
+              <span class="diagram-toolbar-label">Interactive Topology · Click or hover any node</span>
               <div class="diagram-toolbar-group">
                 <button id="topoZoomOut" class="btn btn-sm" type="button" aria-label="Zoom out topology">Zoom −</button>
                 <button id="topoZoomReset" class="btn btn-sm" type="button" aria-label="Reset topology zoom">100%</button>
@@ -91,8 +100,17 @@
                 <button id="topoExpand" class="btn btn-sm btn-primary" type="button" aria-label="Expand topology fullscreen">Expand Fullscreen</button>
               </div>
             </div>
+            <div class="diagram-legend" aria-label="Topology legend">
+              <span class="legend-item"><span class="legend-line legend-line-solid"></span> Sync (HTTP / SQL / Redis)</span>
+              <span class="legend-item"><span class="legend-line legend-line-dashed"></span> Async (Kafka / Outbox / Metrics)</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#BF0000"></span> Core / Booking</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#B45309"></span> Primary DB</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#0F766E"></span> Cache</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#4338CA"></span> Outbox / Go Worker</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#334155"></span> Edge / Kafka / Obs</span>
+            </div>
             <div id="topoStage" class="svg-stage">
-              <svg id="topologySvg" viewBox="0 0 1300 340" role="img" aria-label="Interactive TabiTravel System Topology"></svg>
+              <svg id="topologySvg" viewBox="0 0 1480 390" role="img" aria-label="Interactive TabiTravel System Topology"></svg>
             </div>
           </div>
           <aside id="topoInspector" class="inspector" aria-live="polite"></aside>
@@ -125,7 +143,7 @@
         <div class="split-panel">
           <div class="diagram-card">
             <div class="diagram-toolbar">
-              <span class="diagram-toolbar-label">ER Diagram · 18 Tables</span>
+              <span class="diagram-toolbar-label">ER Diagram · 18 Tables · Click or hover to trace FKs</span>
               <div class="diagram-toolbar-group">
                 <button id="schemaZoomOut" class="btn btn-sm" type="button" aria-label="Zoom out ER diagram">Zoom −</button>
                 <button id="schemaZoomReset" class="btn btn-sm" type="button" aria-label="Reset ER diagram zoom">100%</button>
@@ -133,8 +151,15 @@
                 <button id="schemaExpand" class="btn btn-sm btn-primary" type="button" aria-label="Expand ER diagram fullscreen">Expand Fullscreen</button>
               </div>
             </div>
+            <div class="diagram-legend" aria-label="ER diagram legend">
+              <span class="legend-item"><span class="legend-crowsfoot">1 ──&lt; N</span> Foreign Key (Parent → Child)</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#0F766E"></span> Catalog &amp; Pricing</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#B45309"></span> Inventory &amp; Locking</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#BF0000"></span> Booking &amp; Payment</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:#4338CA"></span> Auth, Outbox &amp; Go Dedup</span>
+            </div>
             <div id="schemaStage" class="svg-stage">
-              <svg id="schemaSvg" viewBox="0 0 1120 416" role="img" aria-label="Interactive Entity Relationship Diagram"></svg>
+              <svg id="schemaSvg" viewBox="0 0 1140 416" role="img" aria-label="Interactive Entity Relationship Diagram"></svg>
             </div>
           </div>
           <aside id="schemaInspector" class="inspector" aria-live="polite"></aside>
