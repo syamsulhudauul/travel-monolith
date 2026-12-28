@@ -2,7 +2,7 @@ SHELL := /bin/zsh
 JAVA25_HOME := /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 COMPOSE_CMD := $(shell command -v podman-compose 2>/dev/null || echo "docker compose")
 
-.PHONY: help verify verify-be verify-go verify-fe up down run-be-standalone run-be run-go run-fe test-race loadtest-search loadtest-race
+.PHONY: help verify verify-be verify-go verify-fe up down run-be-standalone run-be run-go run-fe test-race loadtest-search loadtest-race loadtest-checkout
 
 help:
 	@echo "TabiTravel Makefile Targets:"
@@ -17,8 +17,9 @@ help:
 	@echo "  make run-go            - Run Go notification worker"
 	@echo "  make run-fe            - Run Next.js dev server"
 	@echo "  make test-race         - Trigger last-room race simulation against running backend"
-	@echo "  make loadtest-search   - Run k6 search load test"
+	@echo "  make loadtest-search   - Run k6 search hot-key load test"
 	@echo "  make loadtest-race     - Run k6 last-room race test"
+	@echo "  make loadtest-checkout - Run k6 checkout mix load test"
 
 verify:
 	./scripts/verify.sh
@@ -56,7 +57,10 @@ test-race:
 		-d '{"concurrentRequests":10,"lockStrategy":"CONDITIONAL"}' | jq .
 
 loadtest-search:
-	k6 run loadtest/search-load.js
+	k6 run loadtest/k6/search-hot-key.js
 
 loadtest-race:
-	k6 run loadtest/last-room-race.js
+	k6 run loadtest/k6/last-room-race.js
+
+loadtest-checkout:
+	k6 run loadtest/k6/checkout-mix.js
