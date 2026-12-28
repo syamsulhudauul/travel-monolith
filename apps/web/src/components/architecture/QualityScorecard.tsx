@@ -20,18 +20,18 @@ export function QualityScorecard() {
   const p2Items = PHASE2_BACKLOG.filter((i) => i.priority === "P2");
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       {/* Review #1 -> #2 -> #3 Scorecard */}
-      <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-[#BF0000]" />
-            <h2 className="text-lg font-bold text-[#171717]">
+      <section className="min-w-0 rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <TrendingUp className="h-5 w-5 shrink-0 text-[#BF0000]" />
+            <h2 className="break-words text-lg font-bold text-[#171717]">
               Engineering Review Progression (Review #1 → #2 → #3)
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Link
               href={EXTERNAL_LINKS.opsLab}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#BF0000] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#990000]"
@@ -51,11 +51,11 @@ export function QualityScorecard() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-3">
+        <div className="mt-5 grid min-w-0 gap-4 md:grid-cols-3">
           {REVIEW_SCORECARD.map((entry) => (
             <div
               key={entry.reviewRound}
-              className="rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] p-4"
+              className="min-w-0 rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] p-4"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#BF0000]">
@@ -94,7 +94,7 @@ export function QualityScorecard() {
                 ))}
               </div>
 
-              <p className="mt-3 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#312E81]">
+              <p className="mt-3 break-words rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#312E81]">
                 {entry.testSummary}
               </p>
               <p className="mt-2 text-xs leading-relaxed text-[#52525B]">
@@ -106,29 +106,29 @@ export function QualityScorecard() {
       </section>
 
       {/* Phase 2 Backlog Checklist (5 P1, 2 P2) */}
-      <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-2xs">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ListChecks className="h-5 w-5 text-[#312E81]" />
-            <h2 className="text-lg font-bold text-[#171717]">
+      <section className="min-w-0 rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <ListChecks className="h-5 w-5 shrink-0 text-[#312E81]" />
+            <h2 className="break-words text-lg font-bold text-[#171717]">
               Phase 2 / Phase 3 Scaling &amp; Verification Backlog
             </h2>
           </div>
-          <span className="text-xs font-semibold text-[#71717A]">
+          <span className="shrink-0 text-xs font-semibold text-[#71717A]">
             {p1Items.length} P1 · {p2Items.length} P2
           </span>
         </div>
 
-        <div className="mt-4 space-y-2.5">
+        <div className="mt-4 min-w-0 space-y-2.5">
           {PHASE2_BACKLOG.map((item) => (
             <div
               key={item.id}
-              className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] p-4"
+              className="flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] p-4"
             >
-              <div className="flex items-start gap-3">
+              <div className="flex min-w-0 flex-1 basis-[240px] items-start gap-3">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#71717A]" />
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span
                       className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
                         item.priority === "P1"
@@ -141,7 +141,7 @@ export function QualityScorecard() {
                     <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-[#52525B] ring-1 ring-[#E5E2DC]">
                       {item.area}
                     </span>
-                    <h3 className="text-sm font-bold text-[#171717]">
+                    <h3 className="break-words text-sm font-bold text-[#171717]">
                       {item.title}
                     </h3>
                   </div>
@@ -149,7 +149,7 @@ export function QualityScorecard() {
                 </div>
               </div>
 
-              <span className="rounded-full border border-[#E5E2DC] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#52525B]">
+              <span className="shrink-0 rounded-full border border-[#E5E2DC] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#52525B]">
                 {item.status}
               </span>
             </div>

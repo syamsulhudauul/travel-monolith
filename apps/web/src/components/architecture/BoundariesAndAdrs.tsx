@@ -24,37 +24,37 @@ export function BoundariesAndAdrs() {
   }, [query]);
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       {/* ArchUnit Enforcement Rules */}
-      <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-2xs">
-        <div className="flex items-center gap-2">
-          <Shield className="h-5 w-5 text-[#BF0000]" />
+      <section className="min-w-0 rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <Shield className="h-5 w-5 shrink-0 text-[#BF0000]" />
           <h2 className="text-lg font-bold text-[#171717]">
             ArchUnit Module Boundary Rules
           </h2>
         </div>
         <p className="mt-1 text-sm text-[#52525B]">
           Enforced on every build via{" "}
-          <code className="rounded bg-[#FAF9F7] px-1.5 py-0.5 font-mono text-xs text-[#171717]">
+          <code className="break-all rounded bg-[#FAF9F7] px-1.5 py-0.5 font-mono text-xs text-[#171717]">
             ModularMonolithArchitectureTest.java
           </code>
         </p>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
           {ARCHUNIT_RULES.map((rule) => (
             <div
               key={rule.id}
-              className="rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] p-4"
+              className="min-w-0 rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] p-4"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-md bg-[#312E81] px-2 py-0.5 text-xs font-bold text-white">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="shrink-0 rounded-md bg-[#312E81] px-2 py-0.5 text-xs font-bold text-white">
                   {rule.id}
                 </span>
-                <span className="truncate font-mono text-[11px] text-[#71717A]">
+                <span className="min-w-0 truncate font-mono text-[11px] text-[#71717A]">
                   {rule.methodName}()
                 </span>
               </div>
-              <p className="mt-2 text-sm font-semibold text-[#171717]">
+              <p className="mt-2 break-words text-sm font-semibold text-[#171717]">
                 {rule.rule}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
@@ -66,15 +66,15 @@ export function BoundariesAndAdrs() {
       </section>
 
       {/* Module Port Matrix */}
-      <section className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-2xs">
-        <div className="flex items-center gap-2">
-          <Plug className="h-5 w-5 text-[#312E81]" />
-          <h2 className="text-lg font-bold text-[#171717]">
+      <section className="min-w-0 rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <Plug className="h-5 w-5 shrink-0 text-[#312E81]" />
+          <h2 className="break-words text-lg font-bold text-[#171717]">
             Cross-Module Port Matrix (com.tabitravel.common.port.*)
           </h2>
         </div>
-        <div className="mt-4 overflow-x-auto rounded-xl border border-[#E5E2DC]">
-          <table className="w-full text-left text-xs">
+        <div className="mt-4 min-w-0 overflow-x-auto rounded-xl border border-[#E5E2DC]">
+          <table className="w-full min-w-[540px] text-left text-xs">
             <thead className="bg-[#FAF9F7] text-[#71717A]">
               <tr>
                 <th className="px-4 py-2.5 font-semibold">Port Interface</th>
@@ -104,16 +104,16 @@ export function BoundariesAndAdrs() {
       </section>
 
       {/* Searchable ADR 0001-0008 Cards */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-[#BF0000]" />
+      <section className="min-w-0 space-y-4">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <BookOpen className="h-5 w-5 shrink-0 text-[#BF0000]" />
             <h2 className="text-lg font-bold text-[#171717]">
               Architecture Decision Records (ADR 0001–0008)
             </h2>
           </div>
 
-          <label className="relative flex items-center">
+          <label className="relative flex w-full items-center sm:w-auto">
             <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#71717A]" />
             <input
               type="search"
@@ -121,26 +121,26 @@ export function BoundariesAndAdrs() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search ADRs (e.g. outbox, cookie, pgx)..."
               aria-label="Search ADRs"
-              className="w-64 rounded-xl border border-[#E5E2DC] bg-white py-1.5 pl-9 pr-3 text-xs text-[#171717] placeholder:text-[#71717A] focus:border-[#BF0000] focus:outline-none"
+              className="w-full rounded-xl border border-[#E5E2DC] bg-white py-1.5 pl-9 pr-3 text-xs text-[#171717] placeholder:text-[#71717A] focus:border-[#BF0000] focus:outline-none sm:w-64"
             />
           </label>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {filteredAdrs.map((adr) => (
             <article
               key={adr.id}
-              className="rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-2xs"
+              className="min-w-0 rounded-2xl border border-[#E5E2DC] bg-white p-5 shadow-2xs"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-[#BF0000]/10 px-2.5 py-0.5 text-xs font-bold text-[#BF0000]">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="shrink-0 rounded-full bg-[#BF0000]/10 px-2.5 py-0.5 text-xs font-bold text-[#BF0000]">
                   {adr.id}
                 </span>
                 <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                   {adr.status} · {adr.date}
                 </span>
               </div>
-              <h3 className="mt-2.5 text-base font-bold text-[#171717]">
+              <h3 className="mt-2.5 break-words text-base font-bold text-[#171717]">
                 {adr.title}
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">

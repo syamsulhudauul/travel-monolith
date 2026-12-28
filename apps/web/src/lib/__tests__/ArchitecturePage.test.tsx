@@ -89,4 +89,74 @@ describe("ArchitecturePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("97/100")).toBeInTheDocument();
   });
+
+  it("supports zoom toolbar, fullscreen toggle with Escape exit, and quick table picker", () => {
+    render(<ArchitecturePage />);
+
+    // Topology zoom controls
+    const topoZoomIn = screen.getByRole("button", {
+      name: /Zoom in System Topology/i,
+    });
+    const topoZoomOut = screen.getByRole("button", {
+      name: /Zoom out System Topology/i,
+    });
+    const topoZoomReset = screen.getByRole("button", {
+      name: /Reset zoom for System Topology/i,
+    });
+
+    expect(topoZoomReset).toHaveTextContent("100%");
+    fireEvent.click(topoZoomIn);
+    expect(topoZoomReset).toHaveTextContent("125%");
+    fireEvent.click(topoZoomOut);
+    expect(topoZoomReset).toHaveTextContent("100%");
+
+    // Topology fullscreen toggle + Escape key exit
+    const topoFsEnter = screen.getByRole("button", {
+      name: /Enter fullscreen System Topology/i,
+    });
+    fireEvent.click(topoFsEnter);
+    expect(
+      screen.getByRole("button", { name: /Exit fullscreen System Topology/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(
+      screen.getByRole("button", { name: /Enter fullscreen System Topology/i }),
+    ).toBeInTheDocument();
+
+    // Switch to ER Diagram tab and test Quick Table Picker + ER zoom/fullscreen
+    fireEvent.click(screen.getByRole("tab", { name: /ER Diagram/i }));
+
+    const quickPicker = screen.getByRole("group", {
+      name: /Quick table picker/i,
+    });
+    expect(quickPicker).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "notification_cancelled_bookings" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: /notification_cancelled_bookings/i }),
+    ).toBeInTheDocument();
+
+    // ER zoom & fullscreen toggle
+    fireEvent.click(
+      screen.getByRole("button", { name: /Zoom in ER Diagram/i }),
+    );
+    expect(
+      screen.getByRole("button", { name: /Reset zoom for ER Diagram/i }),
+    ).toHaveTextContent("125%");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Enter fullscreen ER Diagram/i }),
+    );
+    const exitErFs = screen.getByRole("button", {
+      name: /Exit fullscreen ER Diagram/i,
+    });
+    expect(exitErFs).toBeInTheDocument();
+    fireEvent.click(exitErFs);
+    expect(
+      screen.getByRole("button", { name: /Enter fullscreen ER Diagram/i }),
+    ).toBeInTheDocument();
+  });
 });
