@@ -81,7 +81,8 @@ func NewProcessor(
 	}
 }
 
-// Run starts the sharded worker pool and fetches messages until ctx is cancelled or the source ends (io.EOF).
+// Run starts the sharded worker pool and fetches messages until ctx is cancelled,
+// a fatal store error occurs, or the source ends (io.EOF).
 // On shutdown, it stops intake, closes shard queues, and drains all in-flight messages within ShutdownTimeout.
 func (p *Processor) Run(ctx context.Context) error {
 	shards := make([]chan consumer.Message, p.opts.ShardCount)
@@ -89,9 +90,23 @@ func (p *Processor) Run(ctx context.Context) error {
 		shards[i] = make(chan consumer.Message, p.opts.ShardQueueSize)
 	}
 
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
+
 	// Drain context allows already-fetched messages to finish cleanly after intake stops.
 	drainCtx, cancelDrain := context.WithCancel(context.Background())
 	defer cancelDrain()
+
+	var fatalMu sync.Mutex
+	var fatalErr error
+	onFatal := func(err error) {
+		fatalMu.Lock()
+		if fatalErr == nil {
+			fatalErr = err
+		}
+		fatalMu.Unlock()
+		cancelRun()
+	}
 
 	var wg sync.WaitGroup
 	for i := range shards {
@@ -99,14 +114,15 @@ func (p *Processor) Run(ctx context.Context) error {
 		go func(ch <-chan consumer.Message) {
 			defer wg.Done()
 			for msg := range ch {
-				p.processMessage(drainCtx, msg)
+				p.processMessage(drainCtx, msg, onFatal)
 			}
 		}(shards[i])
 	}
 
 	var fetchErr error
+fetchLoop:
 	for {
-		msg, err := p.consumer.FetchMessage(ctx)
+		msg, err := p.consumer.FetchMessage(runCtx)
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) {
 				break
@@ -118,7 +134,11 @@ func (p *Processor) Run(ctx context.Context) error {
 
 		p.watermark.Track(msg)
 		shardIdx := p.shardForMessage(msg)
-		shards[shardIdx] <- msg
+		select {
+		case shards[shardIdx] <- msg:
+		case <-runCtx.Done():
+			break fetchLoop
+		}
 	}
 
 	// Close all shard channels so workers drain queued messages and exit.
@@ -140,6 +160,12 @@ func (p *Processor) Run(ctx context.Context) error {
 		p.logger.Warn("shutdown drain timed out", "timeout", p.opts.ShutdownTimeout)
 	}
 
+	fatalMu.Lock()
+	err := fatalErr
+	fatalMu.Unlock()
+	if err != nil {
+		return err
+	}
 	return fetchErr
 }
 
@@ -160,7 +186,7 @@ func (p *Processor) shardForMessage(msg consumer.Message) int {
 	return int(h.Sum32() % uint32(p.opts.ShardCount))
 }
 
-func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
+func (p *Processor) processMessage(ctx context.Context, msg consumer.Message, onFatal func(error)) {
 	start := time.Now()
 	defer func() {
 		p.metrics.ProcessingDuration.Observe(time.Since(start).Seconds())
@@ -190,9 +216,13 @@ func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
 	}
 
 	// Idempotency check: skip if this eventId was already durably delivered.
-	alreadySent, err := p.store.Claim(ctx, event.EventID, event.BookingID, event.EventType)
-	if err != nil {
-		p.logger.Error("dedup claim failed", "eventId", event.EventID, "error", err)
+	var alreadySent bool
+	if err := p.retryStoreOp(ctx, func() error {
+		var claimErr error
+		alreadySent, claimErr = p.store.Claim(ctx, event.EventID, event.BookingID, event.EventType)
+		return claimErr
+	}); err != nil {
+		p.handleFatalStoreError("claim", event.EventID, event.BookingID, err, onFatal)
 		return
 	}
 	if alreadySent {
@@ -208,9 +238,13 @@ func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
 	}
 
 	// Out-of-order guard: suppress delayed BOOKING_CONFIRMED if BOOKING_CANCELLED was already processed.
-	isCancelled, err := p.store.IsBookingCancelled(ctx, event.BookingID)
-	if err != nil {
-		p.logger.Error("booking cancellation state lookup failed", "bookingId", event.BookingID, "error", err)
+	var isCancelled bool
+	if err := p.retryStoreOp(ctx, func() error {
+		var lookupErr error
+		isCancelled, lookupErr = p.store.IsBookingCancelled(ctx, event.BookingID)
+		return lookupErr
+	}); err != nil {
+		p.handleFatalStoreError("is_booking_cancelled", event.EventID, event.BookingID, err, onFatal)
 		return
 	}
 	if event.ShouldSuppress(isCancelled) {
@@ -239,13 +273,17 @@ func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
 		return
 	}
 
-	if err := p.store.MarkSent(ctx, event.EventID, msgID); err != nil {
-		p.logger.Error("mark sent failed", "eventId", event.EventID, "error", err)
+	if err := p.retryStoreOp(ctx, func() error {
+		return p.store.MarkSent(ctx, event.EventID, msgID)
+	}); err != nil {
+		p.handleFatalStoreError("mark_sent", event.EventID, event.BookingID, err, onFatal)
 		return
 	}
 	if event.EventType == domain.EventBookingCancelled {
-		if err := p.store.MarkBookingCancelled(ctx, event.BookingID); err != nil {
-			p.logger.Error("mark booking cancelled failed", "bookingId", event.BookingID, "error", err)
+		if err := p.retryStoreOp(ctx, func() error {
+			return p.store.MarkBookingCancelled(ctx, event.BookingID)
+		}); err != nil {
+			p.handleFatalStoreError("mark_booking_cancelled", event.EventID, event.BookingID, err, onFatal)
 			return
 		}
 	}
@@ -260,6 +298,40 @@ func (p *Processor) processMessage(ctx context.Context, msg consumer.Message) {
 		"attempts", attempts,
 	)
 	p.completeAndCommit(ctx, msg, event.EventID)
+}
+
+func (p *Processor) retryStoreOp(ctx context.Context, op func() error) error {
+	maxAttempts := p.opts.MaxRetries + 1
+	var lastErr error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if err := op(); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+		if attempt < maxAttempts {
+			backoff := p.backoffWithJitter(attempt)
+			select {
+			case <-time.After(backoff):
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+	}
+	return lastErr
+}
+
+func (p *Processor) handleFatalStoreError(op, eventID, bookingID string, err error, onFatal func(error)) {
+	p.metrics.StoreErrorsTotal.Inc()
+	p.logger.Error("dedup store unavailable after retries; stopping processor",
+		"operation", op,
+		"eventId", eventID,
+		"bookingId", bookingID,
+		"error", err,
+	)
+	if onFatal != nil {
+		onFatal(fmt.Errorf("dedup store %s failed: %w", op, err))
+	}
 }
 
 func (p *Processor) deliverWithRetryAndReconcile(ctx context.Context, intent domain.NotificationIntent) (string, int, error) {
@@ -340,24 +412,17 @@ func (p *Processor) sendToDLQAndCommit(ctx context.Context, msg consumer.Message
 }
 
 func (p *Processor) completeAndCommit(ctx context.Context, msg consumer.Message, ref string) {
-	p.watermark.WithPartitionCommitLock(msg.Topic, msg.Partition, func() {
-		commitMsg := p.watermark.Complete(msg)
-		if commitMsg == nil {
-			return
+	committed, err := p.watermark.CommitCompleted(ctx, msg, func(commitCtx context.Context, target consumer.Message) error {
+		if target.Commit == nil {
+			return nil
 		}
-		p.commitOffset(ctx, *commitMsg, ref)
+		return target.Commit(commitCtx)
 	})
-}
-
-func (p *Processor) commitOffset(ctx context.Context, msg consumer.Message, ref string) {
-	if msg.Commit == nil {
-		return
-	}
-	if err := msg.Commit(ctx); err != nil {
-		p.logger.Error("offset commit failed",
+	if err != nil && committed != nil {
+		p.logger.Error("offset commit failed; watermark retained",
 			"ref", ref,
-			"partition", msg.Partition,
-			"offset", msg.Offset,
+			"partition", committed.Partition,
+			"offset", committed.Offset,
 			"error", err,
 		)
 	}

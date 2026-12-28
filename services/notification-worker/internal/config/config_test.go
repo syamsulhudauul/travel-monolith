@@ -27,14 +27,44 @@ func TestConfigRejectsMemoryStoreInProduction(t *testing.T) {
 	if _, err := config.Load(); err == nil {
 		t.Fatal("expected Load() to reject APP_ENV=production + DEDUP_STORE_MODE=memory")
 	}
+}
+
+func TestConfigProdRequiresPostgresOrExplicitSingleNodeFlag(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DEDUP_STORE_MODE", "memory")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("expected Load() to reject DEDUP_STORE_MODE=memory in production")
+	}
 
 	t.Setenv("DEDUP_STORE_MODE", "file")
 	t.Setenv("DEDUP_STORE_PATH", "/tmp/tabitravel-dedup-test.json")
+	t.Setenv("ALLOW_SINGLE_NODE_FILE_DEDUP", "false")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("expected Load() to reject DEDUP_STORE_MODE=file in production without ALLOW_SINGLE_NODE_FILE_DEDUP=true")
+	}
+
+	t.Setenv("ALLOW_SINGLE_NODE_FILE_DEDUP", "true")
 	loaded, err := config.Load()
 	if err != nil {
-		t.Fatalf("expected Load() with APP_ENV=production + DEDUP_STORE_MODE=file to succeed, got %v", err)
+		t.Fatalf("expected Load() with ALLOW_SINGLE_NODE_FILE_DEDUP=true to succeed, got %v", err)
 	}
-	if loaded.AppEnv != "production" || loaded.DedupStoreMode != "file" {
+	if !loaded.AllowSingleNodeFileDedup || loaded.DedupStoreMode != "file" {
 		t.Fatalf("unexpected loaded config: %+v", loaded)
+	}
+
+	t.Setenv("DEDUP_STORE_MODE", "postgres")
+	t.Setenv("ALLOW_SINGLE_NODE_FILE_DEDUP", "false")
+	t.Setenv("DEDUP_DATABASE_URL", "")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("expected Load() to reject DEDUP_STORE_MODE=postgres with empty DEDUP_DATABASE_URL")
+	}
+
+	t.Setenv("DEDUP_DATABASE_URL", "postgres://tabitravel:secret@postgres:5432/tabitravel?sslmode=disable")
+	pgCfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("expected Load() with postgres and DEDUP_DATABASE_URL to succeed, got %v", err)
+	}
+	if pgCfg.DedupStoreMode != "postgres" {
+		t.Fatalf("expected DedupStoreMode=postgres, got %q", pgCfg.DedupStoreMode)
 	}
 }
