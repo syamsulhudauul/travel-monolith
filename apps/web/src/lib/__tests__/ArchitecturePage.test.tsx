@@ -159,4 +159,44 @@ describe("ArchitecturePage", () => {
       screen.getByRole("button", { name: /Enter fullscreen ER Diagram/i }),
     ).toBeInTheDocument();
   });
+
+  it("renders routed SVG path connectors, arrowhead/crow's-foot markers, and legends", () => {
+    const { container } = render(<ArchitecturePage />);
+
+    // System Topology routed edges, arrowhead markers, and legend
+    const topoSvg = screen.getByRole("img", {
+      name: /TabiTravel interactive system topology diagram/i,
+    });
+    const topoEdgeLayer = topoSvg.querySelector('[data-layer="topology-edges"]');
+    expect(topoEdgeLayer).not.toBeNull();
+    const topoPaths = topoEdgeLayer?.querySelectorAll("path") ?? [];
+    expect(topoPaths.length).toBeGreaterThanOrEqual(9);
+    expect(topoSvg.querySelectorAll("defs marker").length).toBeGreaterThanOrEqual(2);
+    expect(topoSvg.querySelector("defs filter feDropShadow")).not.toBeNull();
+    expect(
+      screen.getByText(/Sync \(HTTPS \/ JDBC \/ RESP\)/i),
+    ).toBeInTheDocument();
+
+    // Switch to ER Diagram and assert routed FK paths, crow's-foot markers, and legend
+    fireEvent.click(screen.getByRole("tab", { name: /ER Diagram/i }));
+
+    const erSvg = screen.getByRole("img", {
+      name: /Entity Relationship diagram for 18 TabiTravel tables/i,
+    });
+    const erEdgeLayer = erSvg.querySelector('[data-layer="er-edges"]');
+    expect(erEdgeLayer).not.toBeNull();
+    const erPaths = erEdgeLayer?.querySelectorAll("path") ?? [];
+    expect(erPaths.length).toBeGreaterThanOrEqual(14);
+    expect(erSvg.querySelectorAll("defs marker").length).toBeGreaterThanOrEqual(6);
+    expect(erSvg.querySelector("defs filter feDropShadow")).not.toBeNull();
+    expect(
+      screen.getByText(/FK Relation \(1:N crow's-foot\)/i),
+    ).toBeInTheDocument();
+
+    // Ensure unique SVG marker IDs across the DOM
+    const markerIds = Array.from(container.querySelectorAll("marker")).map((m) =>
+      m.getAttribute("id"),
+    );
+    expect(new Set(markerIds).size).toBe(markerIds.length);
+  });
 });
