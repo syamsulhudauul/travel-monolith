@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Kanazawa Kenrokuen lantern and pine">
+  <defs>
+    <linearGradient id="kanazawaSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF9F7"/>
+      <stop offset="100%" stop-color="#E7E5E4"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#kanazawaSky)"/>
+  <circle cx="580" cy="160" r="64" fill="#F59E0B" opacity="0.85"/>
+  <rect y="360" width="800" height="140" fill="#1E293B"/>
+  <!-- Kotojitoro Lantern -->
+  <g fill="#292524">
+    <path d="M270 360 L295 270 L325 270 L350 360 H332 L310 290 L288 360 Z"/>
+    <rect x="285" y="235" width="50" height="35"/>
+    <path d="M265 235 L310 205 L355 235 Z"/>
+  </g>
+  <rect x="298" y="244" width="24" height="18" fill="#FDE68A"/>
+  <text x="40" y="64" fill="#171717" font-family="Georgia, serif" font-size="28" letter-spacing="4">KANAZAWA · KENROKU</text>
+</svg>

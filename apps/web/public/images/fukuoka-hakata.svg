@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Fukuoka Hakata riverfront yatai lanterns">
+  <defs>
+    <linearGradient id="fukuokaSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#475569"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#fukuokaSky)"/>
+  <rect y="350" width="800" height="150" fill="#0F172A"/>
+  <!-- Yatai Stalls -->
+  <rect x="130" y="240" width="220" height="110" fill="#292524"/>
+  <path d="M115 240 L240 195 L365 240 Z" fill="#BF0000"/>
+  <rect x="440" y="250" width="210" height="100" fill="#292524"/>
+  <path d="M425 250 L545 205 L665 250 Z" fill="#990000"/>
+  <g fill="#FDE68A">
+    <circle cx="190" cy="270" r="14"/>
+    <circle cx="290" cy="270" r="14"/>
+    <circle cx="500" cy="278" r="14"/>
+    <circle cx="590" cy="278" r="14"/>
+  </g>
+  <text x="40" y="64" fill="#FAF9F7" font-family="Georgia, serif" font-size="28" letter-spacing="4">FUKUOKA · HAKATA</text>
+</svg>

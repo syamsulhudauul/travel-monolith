@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Sapporo Odori winter pines and clock tower">
+  <defs>
+    <linearGradient id="sapporoSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#DBEAFE"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sapporoSky)"/>
+  <circle cx="170" cy="140" r="44" fill="#FAF9F7" opacity="0.9"/>
+  <path d="M0 390 Q400 350 800 390 V500 H0 Z" fill="#FAF9F7"/>
+  <!-- Sapporo Tower Silhouette -->
+  <path d="M370 110 L430 110 L455 390 L345 390 Z" fill="#1E293B"/>
+  <rect x="360" y="190" width="80" height="36" fill="#BF0000"/>
+  <circle cx="400" cy="208" r="10" fill="#FAF9F7"/>
+  <!-- Snow Pines -->
+  <path d="M120 390 L165 250 L210 390 Z" fill="#0F172A"/>
+  <path d="M600 390 L645 240 L690 390 Z" fill="#0F172A"/>
+  <text x="40" y="64" fill="#FAF9F7" font-family="Georgia, serif" font-size="28" letter-spacing="4">SAPPORO · ODORI</text>
+</svg>
