@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TabiTravel — Interactive Technical Requirements &amp; Architecture Document</title>
+  <meta name="description" content="Interactive TRD &amp; Architecture WebView for TabiTravel: Java 25 modular monolith, Go 1.27 edge worker, Next.js 15 frontend, PostgreSQL 16 schema, and ADRs 0001-0008." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menuToggle" class="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="brand" href="#sec-overview">
+        <span class="brand-mark" aria-hidden="true">旅</span>
+        <span>
+          TabiTravel TRD
+          <span class="brand-sub">Architecture &amp; Engineering WebView · main</span>
+        </span>
+      </a>
+    </div>
+
+    <div class="topbar-search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <input id="globalSearch" type="search" placeholder="Filter endpoints, tables, ADRs, runbooks..." aria-label="Global filter" />
+    </div>
+
+    <div class="topbar-actions">
+      <a class="btn btn-sm" href="https://github.com/syamsulhudauul/travel-monolith" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+      <a class="btn btn-sm" href="http://localhost:3000" target="_blank" rel="noopener noreferrer">Local App :3000</a>
+      <button id="themeToggle" class="btn btn-sm" type="button" aria-label="Toggle dark mode">Dark Mode</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar" aria-label="Section navigation">
+      <div class="sidebar-label">TRD Sections</div>
+      <ul class="nav-list">
+        <li><a class="nav-link active" href="#sec-overview"><span class="nav-num">01</span> System Topology</a></li>
+        <li><a class="nav-link" href="#sec-schema"><span class="nav-num">02</span> ER &amp; Schema (16+2)</a></li>
+        <li><a class="nav-link" href="#sec-flows"><span class="nav-num">03</span> Request Flows (5)</a></li>
+        <li><a class="nav-link" href="#sec-simulators"><span class="nav-num">04</span> Simulators &amp; Little's Law</a></li>
+        <li><a class="nav-link" href="#sec-arch"><span class="nav-num">05</span> Monolith &amp; ArchUnit</a></li>
+        <li><a class="nav-link" href="#sec-contracts"><span class="nav-num">06</span> API &amp; Kafka Contracts</a></li>
+        <li><a class="nav-link" href="#sec-adrs"><span class="nav-num">07</span> ADRs &amp; Runbooks</a></li>
+        <li><a class="nav-link" href="#sec-quality"><span class="nav-num">08</span> Scorecard &amp; Harness</a></li>
+      </ul>
+
+      <div class="sidebar-meta">
+        <strong>Verified Baseline</strong><br />
+        Commit: <code>1b64dfd</code><br />
+        BE: <code>52/52</code> · Go: <code>6/6 (-race)</code><br />
+        FE: <code>26/26</code> · P0s: <code>0</code>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Section 1: Overview & Interactive System Topology -->
+      <section id="sec-overview" class="section">
+        <div class="hero-card">
+          <div class="section-kicker">01 · System Architecture Overview</div>
+          <h1 class="hero-title">TabiTravel — High-Concurrency Hotel Booking Modular Monolith</h1>
+          <p class="section-desc">
+            Rakuten Travel-class architecture combining a <strong>Java 25 + Spring Boot 3.5.16</strong> modular monolith,
+            <strong>PostgreSQL 16</strong> atomic inventory locking, <strong>Redis 7</strong> singleflight caching,
+            transactional outbox to <strong>Redpanda/Kafka</strong>, and a <strong>Go 1.27</strong> commit-confirmed edge worker.
+          </p>
+          <div id="kpiGrid" class="kpi-grid"></div>
+        </div>
+
+        <div class="pill-row" id="topoFilters" role="tablist" aria-label="Topology layer filters">
+          <button class="pill active" data-layer="all" type="button">All Layers</button>
+          <button class="pill" data-layer="read" type="button">Read Path</button>
+          <button class="pill" data-layer="write" type="button">Write Path</button>
+          <button class="pill" data-layer="async" type="button">Async Events</button>
+          <button class="pill" data-layer="obs" type="button">Observability</button>
+        </div>
+
+        <div class="split-panel">
+          <div class="svg-stage">
+            <svg id="topologySvg" viewBox="0 0 1130 320" role="img" aria-label="Interactive TabiTravel System Topology"></svg>
+          </div>
+          <aside id="topoInspector" class="inspector" aria-live="polite"></aside>
+        </div>
+      </section>
+
+      <!-- Section 2: Interactive ER Diagram & Schema Explorer -->
+      <section id="sec-schema" class="section">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">02 · Data Architecture</div>
+            <h2 class="section-title">Interactive ER Diagram &amp; Schema Explorer (16 Flyway + 2 Go Tables)</h2>
+            <p class="section-desc">Click any table in the ER diagram to inspect columns, constraints, composite indexes, and PostgreSQL 16 partitioning.</p>
+          </div>
+        </div>
+
+        <div class="pill-row" id="schemaFilters">
+          <button class="pill active" data-domain="all" type="button">All (18)</button>
+          <button class="pill" data-domain="catalog" type="button">Catalog &amp; Pricing</button>
+          <button class="pill" data-domain="inventory" type="button">Inventory &amp; Locking</button>
+          <button class="pill" data-domain="booking" type="button">Booking &amp; Payment</button>
+          <button class="pill" data-domain="ops" type="button">Auth, Outbox &amp; Go Dedup</button>
+        </div>
+
+        <div class="split-panel">
+          <div class="svg-stage">
+            <svg id="schemaSvg" viewBox="0 0 850 365" role="img" aria-label="Interactive Entity Relationship Diagram"></svg>
+          </div>
+          <aside id="schemaInspector" class="inspector" aria-live="polite"></aside>
+        </div>
+      </section>
+
+      <!-- Section 3: Interactive Step-by-Step Request Flows -->
+      <section id="sec-flows" class="section">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">03 · Execution Walkthroughs</div>
+            <h2 class="section-title">Interactive Step-by-Step Request Flows</h2>
+            <p class="section-desc">Step through transaction boundaries, out-of-TX calls, and crash-recovery guarantees across 5 core workflows.</p>
+          </div>
+        </div>
+
+        <div class="pill-row" id="flowTabs"></div>
+
+        <div class="card">
+          <div class="flow-controls">
+            <div>
+              <strong id="flowTitle"></strong>
+              <div id="flowSummary" class="section-desc"></div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button id="flowPrev" class="btn btn-sm" type="button">← Prev</button>
+              <button id="flowPlay" class="btn btn-sm btn-primary" type="button">▶ Play</button>
+              <button id="flowNext" class="btn btn-sm" type="button">Next →</button>
+            </div>
+          </div>
+
+          <div id="flowNodes" class="timeline-nodes"></div>
+          <div id="flowStepDetail"></div>
+        </div>
+      </section>
+
+      <!-- Section 4: Engineering Simulators & Little's Law -->
+      <section id="sec-simulators" class="section">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">04 · Interactive Engineering Lab</div>
+            <h2 class="section-title">Concurrency Simulators &amp; Little's Law Pool Sizing</h2>
+            <p class="section-desc">Verify last-room atomicity, Kafka contiguous watermark safety, and HikariCP sizing directly in the browser.</p>
+          </div>
+        </div>
+
+        <div class="sim-grid">
+          <!-- Simulator A: Last-Room Race -->
+          <div class="card">
+            <h3>Last-Room Concurrency Race Simulator</h3>
+            <p class="section-desc">Models <code>BookingService</code> + <code>room_inventory</code> atomic locking.</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">
+              <select id="raceThreads" aria-label="Concurrent threads" class="btn btn-sm">
+                <option value="5">5 threads</option>
+                <option value="10" selected>10 threads</option>
+                <option value="20">20 threads</option>
+              </select>
+              <select id="raceStrategy" aria-label="Lock strategy" class="btn btn-sm">
+                <option value="CONDITIONAL" selected>CONDITIONAL (UPDATE WHERE >= rooms)</option>
+                <option value="PESSIMISTIC">PESSIMISTIC (SELECT FOR UPDATE)</option>
+              </select>
+              <select id="raceStay" aria-label="Stay type" class="btn btn-sm">
+                <option value="1night" selected>1 night (1 room left)</option>
+                <option value="3nights_soldout">3 nights (night 2 sold out)</option>
+              </select>
+              <button id="runRaceBtn" class="btn btn-sm btn-primary" type="button">Run Race</button>
+            </div>
+            <div id="raceResultSummary" class="kv-list"></div>
+            <div id="raceThreadsGrid" class="thread-grid"></div>
+          </div>
+
+          <!-- Simulator B: Kafka Contiguous Partition Watermark -->
+          <div class="card">
+            <h3>Kafka Contiguous Partition Watermark</h3>
+            <p class="section-desc">Complete offsets <code>10</code>, <code>11</code>, <code>12</code> in any order and compare naive vs TabiTravel commit-confirmed tracking.</p>
+            <div class="offset-row">
+              <button class="btn btn-sm offset-btn" data-offset="10" type="button">Complete Offset 10</button>
+              <button class="btn btn-sm offset-btn" data-offset="11" type="button">Complete Offset 11</button>
+              <button class="btn btn-sm offset-btn" data-offset="12" type="button">Complete Offset 12</button>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin:8px 0;">
+              <input id="simCommitFail" type="checkbox" />
+              Simulate Kafka Commit Failure
+            </label>
+            <button id="resetWatermarkBtn" class="btn btn-sm" type="button">Reset Offsets</button>
+            <div id="watermarkReadout" style="margin-top:12px;"></div>
+          </div>
+
+          <!-- Simulator C: Little's Law Calculator -->
+          <div class="card">
+            <h3>Little's Law &amp; HikariCP Pool Sizing</h3>
+            <p class="section-desc">Steady-state concurrency <code>L = λ × W</code> for out-of-TX short database transactions.</p>
+            <div class="slider-group" style="margin-top:12px;">
+              <label for="rpsSlider">Target Throughput (λ): <span id="rpsVal">1200 RPS</span></label>
+              <input id="rpsSlider" type="range" min="10" max="5000" step="10" value="1200" />
+            </div>
+            <div class="slider-group">
+              <label for="latSlider">Mean DB/TX Latency (W): <span id="latVal">12 ms</span></label>
+              <input id="latSlider" type="range" min="5" max="500" step="1" value="12" />
+            </div>
+            <div id="littlesOutput" class="kv-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Modular Monolith Boundaries & ArchUnit -->
+      <section id="sec-arch" class="section">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">05 · Codebase Governance</div>
+            <h2 class="section-title">Modular Monolith Boundaries &amp; ArchUnit Rules</h2>
+            <p class="section-desc">Enforced at build time by <code>ModularMonolithArchitectureTest.java</code>.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Module Dependency Matrix</h3>
+            <p class="section-desc" style="margin-bottom:10px;">Cross-domain access must flow through <code>com.tabitravel.common.port.*</code>.</p>
+            <div id="archMatrixWrap" class="table-wrap"></div>
+          </div>
+          <div class="card">
+            <h3>ArchUnit Enforced Rules (4/4 Passing)</h3>
+            <div id="archRulesList" class="kv-list" style="margin-top:10px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 6: API & Kafka Event Contract Explorer -->
+      <section id="sec-contracts" class="section">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">06 · Canonical Contracts</div>
+            <h2 class="section-title">REST API (OpenAPI 3.1) &amp; Kafka Event Explorer</h2>
+            <p class="section-desc">All 17 endpoints from <code>travel-api.yaml</code> and all 4 event types on <code>travel.booking.events.v1</code>.</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;">
+          <div class="flow-controls">
+            <h3 style="margin:0;">REST Endpoints (<code>/api/v1</code>)</h3>
+            <div class="pill-row" id="apiMethodFilter" style="margin:0;">
+              <button class="pill active" data-method="ALL" type="button">All</button>
+              <button class="pill" data-method="GET" type="button">GET</button>
+              <button class="pill" data-method="POST" type="button">POST</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Endpoint</th>
+                  <th>Auth</th>
+                  <th>Idempotency</th>
+                  <th>Statuses</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="apiTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flow-controls">
+            <div>
+              <h3 style="margin:0;">Kafka Envelope Inspector (<code>travel.booking.events.v1</code>)</h3>
+              <div class="section-desc">Partition Key: <code>bookingId</code> · DLQ: <code>travel.booking.events.v1.dlq</code></div>
+            </div>
+            <div class="pill-row" id="kafkaEventTabs" style="margin:0;"></div>
+          </div>
+          <pre id="kafkaEventJson"></pre>
+        </div>
+      </section>
+
+      <!-- Section 7: ADR Library & Production Incident Runbooks -->
+      <section id="sec-adrs" class="section">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">07 · Decisions &amp; Operations</div>
+            <h2 class="section-title">ADR Library (0001–0008) &amp; Incident Runbooks</h2>
+            <p class="section-desc">Architectural decisions and 2-minute production triage guides.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <h3 style="margin-top:0;">Architecture Decision Records</h3>
+            <div id="adrAccordion"></div>
+          </div>
+          <div>
+            <h3 style="margin-top:0;">Production Incident Runbooks</h3>
+            <div id="runbooksGrid" class="kv-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 8: Quality Scorecard & Cross-Agent Harness -->
+      <section id="sec-quality" class="section">
+        <div class="section-header">
+          <div>
+            <div class="section-kicker">08 · Verification &amp; Collaboration</div>
+            <h2 class="section-title">Quality Scorecard, Codex Review #1→#3 &amp; Cross-Agent Harness</h2>
+            <p class="section-desc">Progression to 0 P0s across all 5 layers, Phase 2 go-live backlog, and multi-agent harness protocol.</p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card">
+            <h3>Codex Review #1 → #2 → #3 Score Progression</h3>
+            <div id="scoreChart" style="margin-top:12px;"></div>
+          </div>
+          <div class="card">
+            <h3>Cross-Agent Harness Workflow</h3>
+            <p class="section-desc">Shared memory &amp; verification protocol for Antigravity, Claude Code, Codex, and OpenCode.</p>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:14px 0; font-family:var(--font-mono); font-size:12px;">
+              <span class="badge badge-indigo">AGENTS.md</span> →
+              <span class="badge badge-emerald">STATE.md</span> →
+              <span class="badge badge-amber">ROADMAP.md</span> →
+              <span class="badge badge-neutral">HANDOFF_LOG.md</span> →
+              <span class="badge badge-red">scripts/verify.sh</span>
+            </div>
+            <ul style="margin:0; padding-left:18px; font-size:13.5px; color:var(--text-muted);">
+              <li>Read-first / update-last discipline prevents cross-agent drift.</li>
+              <li><code>scripts/verify.sh</code> gates every merge: Java 25 (52 tests), Go 1.27 (6 pkgs <code>-race</code>), Next.js (26 tests + build).</li>
+              <li>Strict worktree isolation ensures parallel agents never clobber sibling edits.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Phase 2 Go-Live Backlog (5 P1 + 2 P2 Items)</h3>
+          <div class="table-wrap" style="margin-top:10px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Priority</th>
+                  <th>Layer</th>
+                  <th>Action Item</th>
+                </tr>
+              </thead>
+              <tbody id="backlogBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
