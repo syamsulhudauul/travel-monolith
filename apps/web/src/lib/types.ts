@@ -23,30 +23,22 @@ export interface MoneyDto {
   currency: CurrencyCode;
 }
 
-export interface HotelImageDto {
-  url: string;
-  alt: string;
-  caption?: string;
-}
-
 export interface HotelSearchItem {
   hotelId: string;
   slug: string;
   name: string;
   city: string;
   prefecture: string;
-  address: string;
-  timezone: string;
   starRating: number;
   guestRating: number;
   reviewCount: number;
   thumbnailUrl: string;
   amenities: string[];
+  lowestNightlyPrice: MoneyDto;
+  totalStayPrice: MoneyDto;
+  availableRooms: number;
   cancellationType: CancellationType;
-  nightlyPrice: MoneyDto;
-  totalPrice: MoneyDto;
-  roomsRemaining: number;
-  badgeText?: string;
+  highlights: string[];
 }
 
 export interface SearchHotelsResponse {
@@ -79,40 +71,45 @@ export interface SearchHotelsParams {
 
 export interface NightlyBreakdownItem {
   date: string;
-  rate: MoneyDto;
+  price: MoneyDto;
 }
 
 export interface RatePlanDto {
   ratePlanId: string;
   name: string;
-  mealPlan: string;
+  boardType: string;
   cancellationType: CancellationType;
   freeCancellationCutoffUtc: string | null;
-  termsSummary: string;
-  nightlyPrice: MoneyDto;
-  totalPrice: MoneyDto;
+  freeCancellationCutoffHotelLocal?: string;
+  hotelTimezone?: string;
   nightlyBreakdown: NightlyBreakdownItem[];
-  fxRateDisclosure?: string;
+  subtotal: MoneyDto;
+  taxes: MoneyDto;
+  total: MoneyDto;
+  fxRateApplied: string;
+  fxCapturedAt: string;
 }
 
 export interface RoomTypeDto {
   roomTypeId: string;
+  code: string;
   name: string;
   description: string;
   maxGuests: number;
   bedConfig: string;
   sizeSqm: number;
-  roomsRemaining: number;
+  availableRooms: number;
   ratePlans: RatePlanDto[];
 }
 
 export interface GuestReviewDto {
   reviewId: string;
-  authorName: string;
+  guestName: string;
   rating: number;
   title: string;
   comment: string;
   stayedAt: string;
+  createdAt: string;
 }
 
 export interface HotelDetailResponse {
@@ -127,7 +124,7 @@ export interface HotelDetailResponse {
   starRating: number;
   guestRating: number;
   reviewCount: number;
-  images: HotelImageDto[];
+  images: string[];
   amenities: string[];
   roomTypes: RoomTypeDto[];
   recentReviews: GuestReviewDto[];
@@ -179,30 +176,25 @@ export interface CreateHoldRequest {
 export interface BookingDto {
   bookingId: string;
   bookingReference: string;
-  status: BookingStatus;
-  version: number;
   hotelId: string;
   hotelName: string;
-  hotelCity: string;
-  hotelTimezone: string;
   roomTypeId: string;
   roomTypeName: string;
   ratePlanId: string;
   ratePlanName: string;
-  cancellationType: CancellationType;
-  freeCancellationCutoffUtc: string | null;
   checkIn: string;
   checkOut: string;
-  rooms: number;
-  guests: number;
+  roomsCount: number;
+  guestsCount: number;
+  status: BookingStatus;
   guestName: string;
   guestEmail: string;
-  subtotal: MoneyDto;
-  discount: MoneyDto;
-  totalAmount: MoneyDto;
-  promoCode?: string;
-  fxSnapshot?: string;
+  total: MoneyDto;
+  fxRateApplied?: string;
+  cancellationType: CancellationType;
+  freeCancellationCutoffUtc: string | null;
   holdExpiresAt: string;
+  version: number;
   paymentAttemptId?: string;
   createdAt: string;
   updatedAt: string;
@@ -269,7 +261,7 @@ export interface SimulateRaceResponse {
   succeeded: number;
   soldOut: number;
   errors: number;
-  oversold: boolean;
+  oversold: number;
   durationMs: number;
   outcomes: RaceAttemptOutcome[];
 }

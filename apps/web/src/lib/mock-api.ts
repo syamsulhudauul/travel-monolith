@@ -253,7 +253,7 @@ function buildNightlyBreakdown(
     const dateStr = d.toISOString().slice(0, 10);
     return {
       date: dateStr,
-      rate: convertFromJpyString(String(baseNightlyJpy * rooms), currency),
+      price: convertFromJpyString(String(baseNightlyJpy * rooms), currency),
     };
   });
 }
@@ -308,30 +308,25 @@ class MockApiStore {
     const seeded: BookingDto = {
       bookingId: "bkg-demo-kyoto-001",
       bookingReference: "TB-KYT-88412",
-      status: "CONFIRMED",
-      version: 2,
       hotelId: "htl-kyoto-gion",
       hotelName: "Gion Shirakawa Machiya Inn",
-      hotelCity: "Kyoto",
-      hotelTimezone: "Asia/Tokyo",
       roomTypeId: "rt-kyoto-machiya-suite",
       roomTypeName: "Shirakawa Garden Tatami Suite",
       ratePlanId: "rp-free-breakfast",
       ratePlanName: "Flexible Rate + Kaiseki Breakfast",
-      cancellationType: "FREE_UNTIL_CUTOFF",
-      freeCancellationCutoffUtc: buildCutoffUtc(checkIn),
       checkIn,
       checkOut,
-      rooms: 1,
-      guests: 2,
+      roomsCount: 1,
+      guestsCount: 2,
+      status: "CONFIRMED",
       guestName: "Kenji Takahashi",
       guestEmail: "guest@tabitravel.jp",
-      subtotal: { amount: "84000", currency: "JPY" },
-      discount: { amount: "8400", currency: "JPY" },
-      totalAmount: { amount: "75600", currency: "JPY" },
-      promoCode: "RAKUTEN10",
-      fxSnapshot: getFxSnapshotLabel("JPY"),
+      total: { amount: "75600", currency: "JPY" },
+      fxRateApplied: "1.000000",
+      cancellationType: "FREE_UNTIL_CUTOFF",
+      freeCancellationCutoffUtc: buildCutoffUtc(checkIn),
       holdExpiresAt: new Date(now.getTime() + 600000).toISOString(),
+      version: 2,
       paymentAttemptId: "pay-demo-9910",
       createdAt: new Date(now.getTime() - 3600000).toISOString(),
       updatedAt: new Date(now.getTime() - 3500000).toISOString(),
@@ -426,21 +421,19 @@ export async function mockSearchHotels(
     name: h.name,
     city: h.city,
     prefecture: h.prefecture,
-    address: h.address,
-    timezone: h.timezone,
     starRating: h.starRating,
     guestRating: h.guestRating,
     reviewCount: h.reviewCount,
     thumbnailUrl: h.imageUrl,
     amenities: h.amenities,
-    cancellationType: h.cancellationType,
-    nightlyPrice: convertFromJpyString(String(h.baseNightlyJpy), currency),
-    totalPrice: convertFromJpyString(
+    lowestNightlyPrice: convertFromJpyString(String(h.baseNightlyJpy), currency),
+    totalStayPrice: convertFromJpyString(
       String(h.baseNightlyJpy * nights * rooms),
       currency,
     ),
-    roomsRemaining: h.roomsRemaining,
-    badgeText: h.badgeText,
+    availableRooms: h.roomsRemaining,
+    cancellationType: h.cancellationType,
+    highlights: h.badgeText ? [h.badgeText] : [],
   }));
 
   return {
@@ -491,38 +484,27 @@ export async function mockGetHotelDetail(
     starRating: hotel.starRating,
     guestRating: hotel.guestRating,
     reviewCount: hotel.reviewCount,
-    images: [
-      {
-        url: hotel.imageUrl,
-        alt: `${hotel.name} exterior and architectural view`,
-        caption: `${hotel.city}, ${hotel.prefecture}`,
-      },
-    ],
+    images: [hotel.imageUrl],
     amenities: hotel.amenities,
     roomTypes: [
       {
         roomTypeId: hotel.lastRoomTypeId,
+        code: hotel.lastRoomTypeId.toUpperCase(),
         name: hotel.lastRoomName,
         description:
           "Signature architectural suite with hinoki soaking tub, shoji screens, and curated local tea service.",
         maxGuests: 3,
         bedConfig: "1 King or 2 Japanese Futon",
         sizeSqm: 44,
-        roomsRemaining: hotel.roomsRemaining,
+        availableRooms: hotel.roomsRemaining,
         ratePlans: [
           {
             ratePlanId: "rp-free-breakfast",
             name: "Flexible Rate + Artisanal Breakfast",
-            mealPlan: "Breakfast Included",
+            boardType: "BREAKFAST",
             cancellationType: "FREE_UNTIL_CUTOFF",
             freeCancellationCutoffUtc: cutoffUtc,
-            termsSummary:
-              "Free cancellation until 18:00 JST 1 day before check-in. Full refund guaranteed.",
-            nightlyPrice: convertFromJpyString(
-              String(hotel.baseNightlyJpy),
-              currency,
-            ),
-            totalPrice: convertFromJpyString(String(flexTotalJpy), currency),
+            hotelTimezone: hotel.timezone,
             nightlyBreakdown: buildNightlyBreakdown(
               hotel.baseNightlyJpy,
               checkIn,
@@ -530,21 +512,19 @@ export async function mockGetHotelDetail(
               rooms,
               currency,
             ),
-            fxRateDisclosure: getFxSnapshotLabel(currency),
+            subtotal: convertFromJpyString(String(flexTotalJpy), currency),
+            taxes: convertFromJpyString(String(Math.round(flexTotalJpy * 0.1)), currency),
+            total: convertFromJpyString(String(flexTotalJpy), currency),
+            fxRateApplied: currency === "JPY" ? "1.000000" : getFxSnapshotLabel(currency),
+            fxCapturedAt: new Date().toISOString(),
           },
           {
             ratePlanId: "rp-partial-room-only",
             name: "Standard Room Only (50% Refund)",
-            mealPlan: "Room Only",
+            boardType: "ROOM_ONLY",
             cancellationType: "PARTIAL_REFUND",
             freeCancellationCutoffUtc: cutoffUtc,
-            termsSummary:
-              "50% refund if cancelled before cutoff; non-refundable within 24h of check-in.",
-            nightlyPrice: convertFromJpyString(
-              String(Math.round(hotel.baseNightlyJpy * 0.9)),
-              currency,
-            ),
-            totalPrice: convertFromJpyString(String(partialTotalJpy), currency),
+            hotelTimezone: hotel.timezone,
             nightlyBreakdown: buildNightlyBreakdown(
               Math.round(hotel.baseNightlyJpy * 0.9),
               checkIn,
@@ -552,21 +532,19 @@ export async function mockGetHotelDetail(
               rooms,
               currency,
             ),
-            fxRateDisclosure: getFxSnapshotLabel(currency),
+            subtotal: convertFromJpyString(String(partialTotalJpy), currency),
+            taxes: convertFromJpyString(String(Math.round(partialTotalJpy * 0.1)), currency),
+            total: convertFromJpyString(String(partialTotalJpy), currency),
+            fxRateApplied: currency === "JPY" ? "1.000000" : getFxSnapshotLabel(currency),
+            fxCapturedAt: new Date().toISOString(),
           },
           {
             ratePlanId: "rp-non-refundable",
             name: "Advance Saver (Non-Refundable)",
-            mealPlan: "Room Only",
+            boardType: "ROOM_ONLY",
             cancellationType: "NON_REFUNDABLE",
             freeCancellationCutoffUtc: null,
-            termsSummary:
-              "Lowest rate. Non-refundable immediately upon confirmation.",
-            nightlyPrice: convertFromJpyString(
-              String(Math.round(hotel.baseNightlyJpy * 0.82)),
-              currency,
-            ),
-            totalPrice: convertFromJpyString(String(nonRefTotalJpy), currency),
+            hotelTimezone: hotel.timezone,
             nightlyBreakdown: buildNightlyBreakdown(
               Math.round(hotel.baseNightlyJpy * 0.82),
               checkIn,
@@ -574,36 +552,32 @@ export async function mockGetHotelDetail(
               rooms,
               currency,
             ),
-            fxRateDisclosure: getFxSnapshotLabel(currency),
+            subtotal: convertFromJpyString(String(nonRefTotalJpy), currency),
+            taxes: convertFromJpyString(String(Math.round(nonRefTotalJpy * 0.1)), currency),
+            total: convertFromJpyString(String(nonRefTotalJpy), currency),
+            fxRateApplied: currency === "JPY" ? "1.000000" : getFxSnapshotLabel(currency),
+            fxCapturedAt: new Date().toISOString(),
           },
         ],
       },
       {
         roomTypeId: `${hotel.lastRoomTypeId}-superior`,
+        code: `${hotel.lastRoomTypeId.toUpperCase()}-SUP`,
         name: "Superior Japanese-Western Twin",
         description:
           "Balanced modern comfort with tatami seating nook, rain shower, and high-speed fiber Wi-Fi.",
         maxGuests: 2,
         bedConfig: "2 Semi-Double Beds",
         sizeSqm: 32,
-        roomsRemaining: 4,
+        availableRooms: 4,
         ratePlans: [
           {
             ratePlanId: "rp-free-room-only",
             name: "Flexible Room Only",
-            mealPlan: "Room Only",
+            boardType: "ROOM_ONLY",
             cancellationType: "FREE_UNTIL_CUTOFF",
             freeCancellationCutoffUtc: cutoffUtc,
-            termsSummary:
-              "Free cancellation until 18:00 JST 1 day before check-in.",
-            nightlyPrice: convertFromJpyString(
-              String(Math.round(hotel.baseNightlyJpy * 0.78)),
-              currency,
-            ),
-            totalPrice: convertFromJpyString(
-              String(Math.round(hotel.baseNightlyJpy * 0.78) * nights * rooms),
-              currency,
-            ),
+            hotelTimezone: hotel.timezone,
             nightlyBreakdown: buildNightlyBreakdown(
               Math.round(hotel.baseNightlyJpy * 0.78),
               checkIn,
@@ -611,7 +585,20 @@ export async function mockGetHotelDetail(
               rooms,
               currency,
             ),
-            fxRateDisclosure: getFxSnapshotLabel(currency),
+            subtotal: convertFromJpyString(
+              String(Math.round(hotel.baseNightlyJpy * 0.78) * nights * rooms),
+              currency,
+            ),
+            taxes: convertFromJpyString(
+              String(Math.round(hotel.baseNightlyJpy * 0.78 * 0.1) * nights * rooms),
+              currency,
+            ),
+            total: convertFromJpyString(
+              String(Math.round(hotel.baseNightlyJpy * 0.78) * nights * rooms),
+              currency,
+            ),
+            fxRateApplied: currency === "JPY" ? "1.000000" : getFxSnapshotLabel(currency),
+            fxCapturedAt: new Date().toISOString(),
           },
         ],
       },
@@ -619,21 +606,23 @@ export async function mockGetHotelDetail(
     recentReviews: [
       {
         reviewId: "rev-1",
-        authorName: "Aiko M.",
+        guestName: "Aiko M.",
         rating: 5.0,
         title: "Impeccable omotenashi and serene interiors",
         comment:
           "The hinoki bath smelled wonderful after walking all day, and the breakfast tray felt like a Michelin ryokan.",
         stayedAt: "2026-11-18",
+        createdAt: "2026-11-20T09:00:00Z",
       },
       {
         reviewId: "rev-2",
-        authorName: "Daniel R.",
+        guestName: "Daniel R.",
         rating: 4.8,
         title: "Quiet oasis right by transit",
         comment:
           "Transparent cancellation terms in both JST and my local time gave us total peace of mind.",
         stayedAt: "2026-12-03",
+        createdAt: "2026-12-05T11:30:00Z",
       },
     ],
   };
@@ -758,12 +747,8 @@ export async function mockCreateHold(
   const booking: BookingDto = {
     bookingId,
     bookingReference: bookingRef,
-    status: "HOLD",
-    version: 1,
     hotelId: hotel.hotelId,
     hotelName: hotel.name,
-    hotelCity: hotel.city,
-    hotelTimezone: hotel.timezone,
     roomTypeId: req.roomTypeId,
     roomTypeName: req.roomTypeId.endsWith("-superior")
       ? "Superior Japanese-Western Twin"
@@ -775,20 +760,19 @@ export async function mockCreateHold(
         : req.ratePlanId === "rp-partial-room-only"
           ? "Standard Room Only (50% Refund)"
           : "Flexible Rate + Artisanal Breakfast",
-    cancellationType,
-    freeCancellationCutoffUtc: quote.freeCancellationCutoffUtc,
     checkIn: req.checkIn,
     checkOut: req.checkOut,
-    rooms: req.rooms,
-    guests: req.guests,
+    roomsCount: req.rooms,
+    guestsCount: req.guests,
+    status: "HOLD",
     guestName: req.guestName,
     guestEmail: req.guestEmail,
-    subtotal: convertFromJpyString(String(subtotalJpy), req.currency),
-    discount: quote.discount,
-    totalAmount: quote.currentTotal,
-    promoCode: quote.promoApplied,
-    fxSnapshot: getFxSnapshotLabel(req.currency),
+    total: quote.currentTotal,
+    fxRateApplied: req.currency === "JPY" ? "1.000000" : getFxSnapshotLabel(req.currency),
+    cancellationType,
+    freeCancellationCutoffUtc: quote.freeCancellationCutoffUtc,
     holdExpiresAt: new Date(now.getTime() + 10 * 60000).toISOString(),
+    version: 1,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
   };
@@ -923,28 +907,28 @@ export async function mockCancelBooking(
   if (booking.cancellationType === "NON_REFUNDABLE") {
     decision = {
       outcome: "DENIED",
-      penaltyAmount: booking.totalAmount,
+      penaltyAmount: booking.total,
       reason: "Non-refundable Advance Saver rate is ineligible for refund.",
       evaluatedAtUtc: nowIso,
     };
   } else if (isFree) {
     decision = {
       outcome: "REFUND",
-      refundAmount: booking.totalAmount,
+      refundAmount: booking.total,
       reason: "Cancelled before hotel local JST free-cancellation cutoff.",
       evaluatedAtUtc: nowIso,
     };
   } else {
-    const half = Math.round(Number(booking.totalAmount.amount) * 0.5);
+    const half = Math.round(Number(booking.total.amount) * 0.5);
     decision = {
       outcome: "REFUND",
       refundAmount: {
         amount: String(half),
-        currency: booking.totalAmount.currency,
+        currency: booking.total.currency,
       },
       penaltyAmount: {
-        amount: String(Number(booking.totalAmount.amount) - half),
-        currency: booking.totalAmount.currency,
+        amount: String(Number(booking.total.amount) - half),
+        currency: booking.total.currency,
       },
       reason: "Partial 50% refund applied under rate plan policy.",
       evaluatedAtUtc: nowIso,
@@ -1036,7 +1020,7 @@ export async function mockSimulateLastRoomRace(
     succeeded: 1,
     soldOut: count - 1,
     errors: 0,
-    oversold: false,
+    oversold: 0,
     durationMs: strategy === "PESSIMISTIC" ? 42 + count * 3 : 18 + count * 2,
     outcomes,
   };
@@ -1053,6 +1037,6 @@ export function mockUpdateBookingTotalForPriceDrift(
   if (!b) return;
   store.bookings.set(bookingId, {
     ...b,
-    totalAmount: { ...b.totalAmount, amount: newAmount },
+    total: { ...b.total, amount: newAmount },
   });
 }

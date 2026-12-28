@@ -29,7 +29,7 @@ describe("mock-api resilient fallback", () => {
     expect(res.requested).toBe(10);
     expect(res.succeeded).toBe(1);
     expect(res.soldOut).toBe(9);
-    expect(res.oversold).toBe(false);
+    expect(res.oversold).toBe(0);
     expect(res.outcomes).toHaveLength(10);
   });
 

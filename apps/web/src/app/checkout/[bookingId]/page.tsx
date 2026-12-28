@@ -112,7 +112,7 @@ export default function CheckoutPage() {
 
   const displayedTotal = useMemo(() => {
     if (quote) return quote.currentTotal;
-    return booking?.totalAmount ?? null;
+    return booking?.total ?? null;
   }, [booking, quote]);
 
   const handleApplyPromo = async (e: React.FormEvent) => {
@@ -127,11 +127,11 @@ export default function CheckoutPage() {
         ratePlanId: booking.ratePlanId,
         checkIn: booking.checkIn,
         checkOut: booking.checkOut,
-        rooms: booking.rooms,
-        guests: booking.guests,
-        currency: booking.totalAmount.currency,
+        rooms: booking.roomsCount,
+        guests: booking.guestsCount,
+        currency: booking.total.currency,
         promoCode: promoCode.trim(),
-        expectedTotalAmount: booking.totalAmount.amount,
+        expectedTotalAmount: booking.total.amount,
       });
       setQuote(res.data);
       if (res.data.promoApplied) {
@@ -186,7 +186,7 @@ export default function CheckoutPage() {
       if (err instanceof ApiProblemError) {
         if (err.problem.errorCode === "PRICE_CHANGED" && err.problem.currentTotal) {
           setPriceDriftModal({
-            previous: booking.totalAmount,
+            previous: booking.total,
             current: err.problem.currentTotal,
           });
         } else {
@@ -424,8 +424,8 @@ export default function CheckoutPage() {
               {booking.roomTypeName} · {booking.ratePlanName}
             </p>
             <div className="mt-3 rounded-xl bg-[#FAF9F7] px-3.5 py-2.5 text-xs text-[#52525B]">
-              {booking.checkIn} → {booking.checkOut} · {booking.rooms} room ·{" "}
-              {booking.guests} guests
+              {booking.checkIn} → {booking.checkOut} · {booking.roomsCount} room ·{" "}
+              {booking.guestsCount} guests
             </div>
 
             <form onSubmit={handleApplyPromo} className="mt-5">
@@ -463,8 +463,8 @@ export default function CheckoutPage() {
 
             <div className="mt-5 space-y-2 border-t border-[#F3F1EC] pt-4 text-sm">
               <div className="flex justify-between text-[#52525B]">
-                <span>Subtotal</span>
-                <span>{formatMoney(booking.subtotal)}</span>
+                <span>Booking Total</span>
+                <span>{formatMoney(booking.total)}</span>
               </div>
               {quote && Number(quote.discount.amount) > 0 && (
                 <div className="flex justify-between text-emerald-700">
@@ -478,9 +478,9 @@ export default function CheckoutPage() {
                   {displayedTotal ? formatMoney(displayedTotal) : "—"}
                 </span>
               </div>
-              {booking.fxSnapshot && (
+              {booking.fxRateApplied && (
                 <p className="text-[11px] text-[#71717A]">
-                  {booking.fxSnapshot}
+                  FX Rate Applied: {booking.fxRateApplied}
                 </p>
               )}
             </div>

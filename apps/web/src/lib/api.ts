@@ -126,14 +126,20 @@ async function withFallback<T>(
   }
 }
 
+function defaultDateStr(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
 export async function searchHotels(
   params: SearchHotelsParams,
 ): Promise<{ data: SearchHotelsResponse; meta: ApiCallMeta }> {
   const sp = new URLSearchParams();
   if (params.city) sp.set("city", params.city);
   if (params.prefecture) sp.set("prefecture", params.prefecture);
-  if (params.checkIn) sp.set("checkIn", params.checkIn);
-  if (params.checkOut) sp.set("checkOut", params.checkOut);
+  sp.set("checkIn", params.checkIn ?? defaultDateStr(7));
+  sp.set("checkOut", params.checkOut ?? defaultDateStr(9));
   if (params.guests !== undefined) sp.set("guests", String(params.guests));
   if (params.rooms !== undefined) sp.set("rooms", String(params.rooms));
   if (params.minPrice) sp.set("minPrice", params.minPrice);
@@ -170,8 +176,8 @@ export async function getHotelDetail(
   },
 ): Promise<{ data: HotelDetailResponse; meta: ApiCallMeta }> {
   const sp = new URLSearchParams();
-  if (params.checkIn) sp.set("checkIn", params.checkIn);
-  if (params.checkOut) sp.set("checkOut", params.checkOut);
+  sp.set("checkIn", params.checkIn ?? defaultDateStr(7));
+  sp.set("checkOut", params.checkOut ?? defaultDateStr(9));
   if (params.guests !== undefined) sp.set("guests", String(params.guests));
   if (params.rooms !== undefined) sp.set("rooms", String(params.rooms));
   if (params.currency) sp.set("currency", params.currency);

@@ -4,14 +4,6 @@ import com.tabitravel.booking.BookingDto;
 import com.tabitravel.booking.BookingService;
 import com.tabitravel.booking.CreateHoldRequest;
 import com.tabitravel.booking.HoldExpirySweeper;
-import com.tabitravel.common.port.CatalogHotelSummary;
-import com.tabitravel.common.port.CatalogQueryPort;
-import com.tabitravel.common.port.CatalogRatePlanSummary;
-import com.tabitravel.common.port.CatalogRoomSummary;
-import com.tabitravel.common.port.MoneyDto;
-import com.tabitravel.common.port.PricingQuotePort;
-import com.tabitravel.common.port.PricingQuoteRequest;
-import com.tabitravel.common.port.PricingQuoteResult;
 import com.tabitravel.inventory.InventoryService;
 import com.tabitravel.inventory.LockStrategy;
 import com.tabitravel.outbox.OutboxEventEntity;
@@ -24,7 +16,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,7 +23,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -71,57 +61,6 @@ class PaymentTimeoutAndReconciliationTest {
         @Primary
         MutableClock mutableClock() {
             return new MutableClock();
-        }
-
-        @Bean
-        @Primary
-        CatalogQueryPort paymentCatalogPort() {
-            return new CatalogQueryPort() {
-                @Override
-                public Optional<CatalogHotelSummary> findHotelById(String hotelId) {
-                    return Optional.of(new CatalogHotelSummary(
-                            hotelId, "hakone", "Hakone Onsen Retreat", "Hakone", "Kanagawa",
-                            "Asia/Tokyo", 5, new BigDecimal("4.9"), 10, "", List.of(), List.of()
-                    ));
-                }
-
-                @Override
-                public List<CatalogHotelSummary> findAllActiveHotels() {
-                    return List.of();
-                }
-
-                @Override
-                public Optional<CatalogRoomSummary> findRoomTypeById(String roomTypeId) {
-                    return Optional.of(new CatalogRoomSummary(
-                            roomTypeId, "htl-tokyo-shinjuku", "LAB", "Open-Air Bath Suite",
-                            "desc", 2, "Queen", 28, 1, true
-                    ));
-                }
-
-                @Override
-                public Optional<CatalogRatePlanSummary> findRatePlanById(String ratePlanId) {
-                    return Optional.of(new CatalogRatePlanSummary(
-                            ratePlanId, "rt-lab-last-room", "Flex", "ROOM_ONLY",
-                            "FREE_UNTIL_CUTOFF", 1, 18, 0, BigDecimal.ONE, new BigDecimal("0.1000")
-                    ));
-                }
-            };
-        }
-
-        @Bean
-        @Primary
-        PricingQuotePort paymentPricingPort() {
-            return (PricingQuoteRequest req) -> new PricingQuoteResult(
-                    UUID.randomUUID().toString(),
-                    new MoneyDto("32000.00", req.currency()),
-                    new MoneyDto("3200.00", req.currency()),
-                    new MoneyDto("0.00", req.currency()),
-                    new MoneyDto("35200.00", req.currency()),
-                    BigDecimal.ONE,
-                    Instant.now(),
-                    null,
-                    Instant.now().plusSeconds(86400)
-            );
         }
     }
 

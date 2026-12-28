@@ -76,7 +76,7 @@ function HotelDetailContent() {
   }, [checkIn, checkOut, currency, guests, hotelId, rooms]);
 
   const primaryImage = useMemo(
-    () => hotel?.images[0]?.url ?? "/images/tokyo-shinjuku.svg",
+    () => hotel?.images[0] ?? "/images/tokyo-shinjuku.svg",
     [hotel],
   );
 
@@ -97,7 +97,7 @@ function HotelDetailContent() {
           rooms,
           guests,
           currency,
-          expectedTotalAmount: plan.totalPrice.amount,
+          expectedTotalAmount: plan.total.amount,
           guestName,
           guestEmail,
           lockStrategy: "CONDITIONAL",
@@ -259,9 +259,9 @@ function HotelDetailContent() {
                   <h3 className="text-lg font-semibold text-[#171717]">
                     {room.name}
                   </h3>
-                  {room.roomsRemaining <= 2 && (
+                  {room.availableRooms <= 2 && (
                     <span className="rounded-full bg-[#BF0000] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                      Only {room.roomsRemaining} room left!
+                      Only {room.availableRooms} room left!
                     </span>
                   )}
                 </div>
@@ -295,11 +295,15 @@ function HotelDetailContent() {
                             {plan.name}
                           </h4>
                           <span className="rounded-md bg-[#312E81]/10 px-2 py-0.5 text-[11px] font-semibold text-[#312E81]">
-                            {plan.mealPlan}
+                            {plan.boardType}
                           </span>
                         </div>
                         <p className="text-xs text-[#52525B]">
-                          {plan.termsSummary}
+                          {plan.cancellationType === "FREE_UNTIL_CUTOFF"
+                            ? "Free cancellation before hotel local cutoff."
+                            : plan.cancellationType === "PARTIAL_REFUND"
+                              ? "Partial refund policy applies."
+                              : "Non-refundable rate."}
                         </p>
 
                         {dualTz ? (
@@ -347,10 +351,10 @@ function HotelDetailContent() {
                       <div className="flex items-center justify-between gap-5 lg:justify-end">
                         <div className="text-right">
                           <div className="text-xs text-[#71717A]">
-                            {formatMoney(plan.nightlyPrice)} / night
+                            Subtotal {formatMoney(plan.subtotal)} + tax {formatMoney(plan.taxes)}
                           </div>
                           <div className="text-2xl font-bold tracking-tight text-[#171717]">
-                            {formatMoney(plan.totalPrice)}
+                            {formatMoney(plan.total)}
                           </div>
                           <div className="text-[11px] text-[#71717A]">
                             Total incl. taxes
@@ -382,14 +386,14 @@ function HotelDetailContent() {
                                 {night.date}
                               </span>
                               <span className="font-semibold text-[#171717]">
-                                {formatMoney(night.rate)}
+                                {formatMoney(night.price)}
                               </span>
                             </div>
                           ))}
                         </div>
-                        {plan.fxRateDisclosure && (
+                        {plan.fxRateApplied && (
                           <p className="mt-3 text-[11px] text-[#71717A]">
-                            FX Disclosure: {plan.fxRateDisclosure}
+                            FX Rate Applied: {plan.fxRateApplied} (captured {new Date(plan.fxCapturedAt).toLocaleString()})
                           </p>
                         )}
                       </div>
@@ -415,7 +419,7 @@ function HotelDetailContent() {
             >
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-[#171717]">
-                  {rev.authorName}
+                  {rev.guestName}
                 </span>
                 <span className="rounded-md bg-[#312E81]/10 px-2 py-0.5 text-xs font-semibold text-[#312E81]">
                   ★ {rev.rating.toFixed(1)}

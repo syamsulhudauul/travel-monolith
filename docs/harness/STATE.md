@@ -1,28 +1,43 @@
 # STATE.md — TabiTravel Live Project State
 
 - **Last Updated**: 2026-12-28
-- **Current Wave / Phase**: Wave 1 — Foundation, Cross-Agent Harness, Contracts, Infra & Java 25 Base
-- **Active Branch**: `syamsul.huda/w1-foundation-harness`
+- **Current Wave / Phase**: Wave 3 Complete — End-to-End Integration, Contract Alignment & Full Verification
+- **Active Branch**: `syamsul.huda/w6-integration-verify` (branched from `main` at `0ab6795`)
 - **Java Toolchain**: OpenJDK 25 (`/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`)
 - **Spring Boot**: `3.5.16`
 
 ## Completed Modules & Layers
-- Cross-agent harness (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `docs/harness/*`)
-- Architecture docs (`docs/architecture/SYSTEM_DESIGN.md`, `POSTGRES_SCALING.md`) and ADRs (`0001`–`0006`)
-- Canonical contracts (`contracts/openapi/travel-api.yaml`, `contracts/events/booking-events.v1.json`)
-- Infra & CI (`infra/compose.yml`, `infra/prometheus/prometheus.yml`, `infra/postgres/init/*`, `Makefile`, `scripts/verify.sh`, `.github/workflows/ci.yml`)
-- Backend foundation (`backend/pom.xml`, `./mvnw`, `application*.yml`, Flyway `V1`–`V5`, `com.tabitravel.common.*`, `com.tabitravel.config.*`)
-- Foundation tests (`MoneyTest`, `StayAndDstCutoffTest`, `InMemorySearchCacheTest`, `TestQueryCounterConfig`, `TravelMonolithApplicationTests`)
+- **Cross-agent harness & contracts**: `AGENTS.md`, `CLAUDE.md`, `docs/harness/*`, `docs/architecture/*`, `docs/adr/0001`–`0006`, `contracts/openapi/travel-api.yaml`, `contracts/events/booking-events.v1.json`
+- **Infra & CI**: `infra/compose.yml`, `infra/prometheus/prometheus.yml`, `infra/postgres/init/*`, `Makefile`, `scripts/verify.sh`, `.github/workflows/ci.yml`
+- **Backend (`backend/`)**:
+  - Foundation & shared kernel (`com.tabitravel.common.*`, `com.tabitravel.config.*`, Flyway `V1`–`V5` portable SQL)
+  - Wave 2 read modules: `catalog` (`CatalogQueryAdapter` `@Primary`), `search` (`HotelSearchService` + singleflight cache), `pricing` (`PricingQuoteAdapter` `@Primary`, promo + FX), `review`
+  - Wave 2 write/ops modules: `inventory` (conditional + pessimistic locking in ascending `stay_date` order), `booking` (hold, idempotency, cancellation), `payment` (out-of-TX confirmation + webhook reconciliation), `outbox` (transactional outbox + Kafka relay), `batch` (hold expiry sweeper + `batch_checkpoints`), `ops` (metrics summary + last-room race lab)
+- **Go Edge Worker (`services/notification-worker/`)**: Go 1.27 Kafka consumer (`travel.booking.events.v1`), `eventId`-keyed idempotent dedup, per-`bookingId` ordering, cancellation suppression, DLQ routing (`travel.booking.events.v1.dlq`), Mailpit/SMTP delivery.
+- **Next.js Frontend (`apps/web/`)**: Next.js 15 App Router (TypeScript strict, Tailwind CSS), aligned with `contracts/openapi/travel-api.yaml`, dual-mode (`live` / `demo`) API client with resilient fallback.
 
-## Verified Commands
-- `cd backend && JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home PATH="$JAVA_HOME/bin:$PATH" ./mvnw test`
-- `bash -n scripts/verify.sh`
+## Verified Commands & Counts
+- `./scripts/verify.sh` — **ALL 3 SUITES PASS**
+  - **Backend (`./mvnw test`)**: `42 tests run, 0 failures, 0 errors, 0 skipped` (includes `ZeroNPlusOneQueryTest`, `SearchCacheCoalescingTest`, `LastRoomConcurrencyTest`, `IdempotencyTest`, `PaymentTimeoutAndReconciliationTest`, `TransactionalOutboxRollbackTest`, `PartnerBatchSyncTest`, `ModularMonolithArchitectureTest`).
+  - **Go Notification Worker (`go vet ./...`, `go test -race -count=1 ./...`, `go build ./...`)**: `8 top-level tests (17 incl. subtests) across internal/domain & internal/pipeline — PASS (0 race warnings)`.
+  - **Frontend (`pnpm exec tsc --noEmit && pnpm test && pnpm build`)**: `4 test files, 9 tests passed`; Next.js production build clean.
+- **Live Standalone Backend Smoke Test** (`./mvnw spring-boot:run -Dspring-boot.run.profiles=standalone -Dspring-boot.run.arguments=--server.port=18080`):
+  - `GET /api/v1/health` -> `200` (`UP`, `standalone`, `database: UP`, `cache: memory`)
+  - `GET /api/v1/search/hotels?city=Tokyo&checkIn=2027-02-02&checkOut=2027-02-04&currency=JPY` -> `MISS` then `HIT` (`totalElements: 1`)
+  - `GET /api/v1/hotels/htl-tokyo-shinjuku?checkIn=2027-02-01&checkOut=2027-02-03&currency=USD` -> `200` (`409.10 USD`)
+  - `POST /api/v1/quotes/validate` (`RAKUTEN10`) -> `200` (`valid: true`, `49000 JPY`, `discount: 4900 JPY`)
+  - `POST /api/v1/bookings/holds` -> `201`, exact replay -> `200` + `X-Idempotency-Replayed: true`
+  - `POST /api/v1/bookings/{id}/confirm` (`SUCCESS`) -> `200` (`CONFIRMED`, `version: 2`)
+  - `POST /api/v1/bookings/{id}/cancel` -> `200` (`CANCELLED`, `outcome: REFUND`, `49000.00 JPY`)
+  - `POST /api/v1/ops/simulate-last-room-race` (`concurrentRequests: 10, CONDITIONAL`) -> `succeeded: 1, soldOut: 9, errors: 0, oversold: 0` (`18 ms`)
+  - `GET /api/v1/ops/metrics-summary` -> `200`
 
-## Known Gaps (Pending Wave 2 / Sibling Workers)
-- Wave 2 backend domain modules (`catalog`, `search`, `pricing`, `review`, `inventory`, `booking`, `payment`, `outbox`, `batch`, `ops`) are not yet implemented; `com.tabitravel.common.port.fallback` provides lightweight `@ConditionalOnMissingBean` defaults so the foundation boots and tests cleanly.
-- `services/notification-worker/` (Go 1.27 edge worker) is owned by sibling Wave 1 worker `w2-go-edge-ops`.
-- `apps/web/` (Next.js frontend) is owned by sibling Wave 1 worker `w3-fe-web`.
+## Ports & Profiles
+- `standalone` profile: port `8080` (default) or `--server.port=18080`; H2 in PostgreSQL mode + in-memory singleflight cache + no-op Kafka publisher.
+- Full compose stack (`make up`): Postgres `5432`, Redis `6379`, Redpanda `19092`, Redpanda Console `8081`, Prometheus `9090`, Grafana `3001`, Mailpit SMTP `1025` / UI `8025`.
+- Next.js dev server: `3000` (`NEXT_PUBLIC_API_BASE_URL=http://localhost:8080`).
 
-## Next Recommended Step
-1. Merge Wave 1 branches (`w1-foundation-harness`, `w2-go-edge-ops`, `w3-fe-web`) into `main`.
-2. Dispatch Wave 2 backend domain workers implementing `CatalogQueryPort`, `PricingQuotePort`, `inventory`, `booking`, `payment`, `outbox`, `batch`, and `ops`, overriding the fallback port beans with `@Primary` implementations.
+## Next Recommended Steps (Phase 2 / Phase 3)
+1. Merge `syamsul.huda/w6-integration-verify` into `main`.
+2. Run full Compose stack integration (`make up` + `make run-be` + Go worker + `apps/web`) and verify end-to-end Kafka -> Mailpit email delivery.
+3. Run k6 search throughput & last-room race load tests (`loadtest/`) and capture JFR baseline.

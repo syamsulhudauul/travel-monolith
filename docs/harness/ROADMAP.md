@@ -7,18 +7,18 @@
 - [x] Java 25 + Spring Boot 3.5.16 base (`pom.xml`, `./mvnw`, `application*.yml`)
 - [x] Portable Flyway `V1`–`V5` schema & Japan 8-hotel seed data (PostgreSQL 16 + H2 PostgreSQL mode)
 - [x] Pure Java 25 Shared Kernel (`Money`, `FxSnapshot`, `Stay`, `CancellationCutoffResolver`, `SearchCache` singleflight, `GlobalExceptionHandler`, shared `port/*`)
-- [ ] Go 1.27 notification edge worker (`services/notification-worker/`) — sibling worker
-- [ ] Next.js App Router frontend (`apps/web/`) — sibling worker
+- [x] Go 1.27 notification edge worker (`services/notification-worker/`) — sibling worker
+- [x] Next.js App Router frontend (`apps/web/`) — sibling worker
 
 ## Phase 2: Core Domain Modules & Concurrency Safety (Wave 2)
-- [ ] `catalog` & `review`: Hotel/room/rate-plan read models + `CatalogQueryPort` (`@Primary`)
-- [ ] `pricing`: Multi-night quote, promo evaluation, FX conversion + `PricingQuotePort` (`@Primary`)
-- [ ] `search`: Cache-aside + singleflight hotel search endpoint (`GET /api/v1/search/hotels`)
-- [ ] `inventory`: Atomic conditional decrement (`WHERE available_rooms >= :rooms`) & pessimistic `SELECT ... FOR UPDATE` in ascending `stay_date` order
-- [ ] `booking` & `payment`: Hold creation, out-of-TX payment call, optimistic confirm (`expectedVersion`), idempotency (`Idempotency-Key`), cancellation policy engine
-- [ ] `outbox` & `batch`: Transactional outbox relay to Kafka (`travel.booking.events.v1`) + hold expiration sweeper with `batch_checkpoints`
-- [ ] `ops`: Metrics summary + `POST /api/v1/ops/simulate-last-room-race`
-- [ ] ArchUnit module boundary enforcement & `ZeroNPlusOneQueryTest` via `SqlQueryCounter`
+- [x] `catalog` & `review`: Hotel/room/rate-plan read models + `CatalogQueryPort` (`@Primary`)
+- [x] `pricing`: Multi-night quote, promo evaluation, FX conversion + `PricingQuotePort` (`@Primary`)
+- [x] `search`: Cache-aside + singleflight hotel search endpoint (`GET /api/v1/search/hotels`)
+- [x] `inventory`: Atomic conditional decrement (`WHERE available_rooms >= :rooms`) & pessimistic `SELECT ... FOR UPDATE` in ascending `stay_date` order
+- [x] `booking` & `payment`: Hold creation, out-of-TX payment call, optimistic confirm (`expectedVersion`), idempotency (`Idempotency-Key`), cancellation policy engine
+- [x] `outbox` & `batch`: Transactional outbox relay to Kafka (`travel.booking.events.v1`) + hold expiration sweeper with `batch_checkpoints`
+- [x] `ops`: Metrics summary + `POST /api/v1/ops/simulate-last-room-race`
+- [x] ArchUnit module boundary enforcement & `ZeroNPlusOneQueryTest` via `SqlQueryCounter`
 
 ## Phase 3: End-to-End Verification & Load Testing
 - [ ] Full compose stack integration test (BE + Redpanda + Go worker + Mailpit + FE)
