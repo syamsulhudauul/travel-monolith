@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tabitravel.dev/contracts/events/booking-events.v1.json",
+  "title": "TabiTravel Booking Event Envelope v1",
+  "description": "Canonical Kafka event contract for topic travel.booking.events.v1 (partition key = bookingId) and DLQ travel.booking.events.v1.dlq",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "bookingId",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "BOOKING_CONFIRMED",
+        "BOOKING_CANCELLED",
+        "BOOKING_HOLD_EXPIRED",
+        "PAYMENT_RECONCILIATION_REFUNDED"
+      ]
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "bookingId": {
+      "type": "string"
+    },
+    "correlationId": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "bookingReference",
+        "hotelName",
+        "roomTypeName",
+        "guestName",
+        "guestEmail",
+        "checkIn",
+        "checkOut",
+        "totalAmount",
+        "currency"
+      ],
+      "properties": {
+        "bookingReference": { "type": "string" },
+        "hotelName": { "type": "string" },
+        "roomTypeName": { "type": "string" },
+        "guestName": { "type": "string" },
+        "guestEmail": { "type": "string", "format": "email" },
+        "checkIn": { "type: string, format: date" },
+        "checkOut": { "type: string, format: date" },
+        "totalAmount": { "type: string, pattern": "^[0-9]+(\\.[0-9]+)?$" },
+        "currency": { "type": "string", "enum": ["JPY", "USD", "IDR"] },
+        "refundAmount": { "type: string, pattern": "^[0-9]+(\\.[0-9]+)?$" }
+      }
+    }
+  },
+  "examples": [
+    {
+      "eventId": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+      "eventType": "BOOKING_CONFIRMED",
+      "schemaVersion": 1,
+      "occurredAt": "2026-12-28T10:15:30Z",
+      "bookingId": "bkg-01JFK1234567890",
+      "correlationId": "corr-9a8b7c6d",
+      "payload": {
+        "bookingReference": "TABI-2026-88412",
+        "hotelName": "Shinjuku Grand Horizon Hotel",
+        "roomTypeName": "Deluxe King City View",
+        "guestName": "Haruki Sato",
+        "guestEmail": "haruki.sato@example.com",
+        "checkIn": "2027-01-15",
+        "checkOut": "2027-01-17",
+        "totalAmount": "49000.00",
+        "currency": "JPY"
+      }
+    },
+    {
+      "eventId": "a1111111-2222-4333-8444-555555555555",
+      "eventType": "BOOKING_CANCELLED",
+      "schemaVersion": 1,
+      "occurredAt": "2026-12-28T11:00:00Z",
+      "bookingId": "bkg-01JFK1234567890",
+      "correlationId": "corr-11223344",
+      "payload": {
+        "bookingReference": "TABI-2026-88412",
+        "hotelName": "Shinjuku Grand Horizon Hotel",
+        "roomTypeName": "Deluxe King City View",
+        "guestName": "Haruki Sato",
+        "guestEmail": "haruki.sato@example.com",
+        "checkIn": "2027-01-15",
+        "checkOut": "2027-01-17",
+        "totalAmount": "49000.00",
+        "currency": "JPY",
+        "refundAmount": "49000.00"
+      }
+    },
+    {
+      "eventId": "b2222222-3333-4444-8555-666666666666",
+      "eventType": "BOOKING_HOLD_EXPIRED",
+      "schemaVersion": 1,
+      "occurredAt": "2026-12-28T11:30:00Z",
+      "bookingId": "bkg-01JFK9999999999",
+      "correlationId": "corr-batch-hold-sweeper",
+      "payload": {
+        "bookingReference": "TABI-2026-88499",
+        "hotelName": "Kyoto Gion Machiya Inn",
+        "roomTypeName": "Traditional Tatami Suite",
+        "guestName": "Aoi Takahashi",
+        "guestEmail": "aoi.takahashi@example.com",
+        "checkIn": "2027-02-01",
+        "checkOut": "2027-02-03",
+        "totalAmount": "64000.00",
+        "currency": "JPY"
+      }
+    },
+    {
+      "eventId": "c3333333-4444-4555-8666-777777777777",
+      "eventType": "PAYMENT_RECONCILIATION_REFUNDED",
+      "schemaVersion": 1,
+      "occurredAt": "2026-12-28T12:00:00Z",
+      "bookingId": "bkg-01JFK7777777777",
+      "correlationId": "corr-webhook-reconcile",
+      "payload": {
+        "bookingReference": "TABI-2026-88477",
+        "hotelName": "Hakone Onsen Retreat",
+        "roomTypeName": "Open-Air Bath Suite",
+        "guestName": "Kenji Tanaka",
+        "guestEmail": "kenji.tanaka@example.com",
+        "checkIn": "2027-02-10",
+        "checkOut": "2027-02-12",
+        "totalAmount": "82000.00",
+        "currency": "JPY",
+        "refundAmount": "82000.00"
+      }
+    }
+  ]
+}

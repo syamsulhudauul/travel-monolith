@@ -1,0 +1,43 @@
+-- PostgreSQL 16 initialization script (not executed on H2).
+-- Enables pg_stat_statements for query latency & N+1 observability.
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+
+-- ============================================================================
+-- PRODUCTION REFERENCE TEMPLATE: Monthly Range Partitioning
+-- ============================================================================
+-- At scale (10M+ room-nights), convert room_inventory and outbox_events to
+-- declarative RANGE partitions so old months can be detached/dropped cleanly:
+--
+-- CREATE TABLE room_inventory_partitioned (
+--     id VARCHAR(128) NOT NULL,
+--     hotel_id VARCHAR(64) NOT NULL,
+--     room_type_id VARCHAR(64) NOT NULL,
+--     stay_date DATE NOT NULL,
+--     total_rooms INT NOT NULL,
+--     available_rooms INT NOT NULL CHECK (available_rooms >= 0),
+--     held_rooms INT NOT NULL DEFAULT 0 CHECK (held_rooms >= 0),
+--     nightly_rate_jpy NUMERIC(14,2) NOT NULL,
+--     version BIGINT NOT NULL DEFAULT 0,
+--     PRIMARY KEY (id, stay_date),
+--     UNIQUE (room_type_id, stay_date)
+-- ) PARTITION BY RANGE (stay_date);
+--
+-- CREATE TABLE room_inventory_2027_01 PARTITION OF room_inventory_partitioned
+--     FOR VALUES FROM ('2027-01-01') TO ('2027-02-01');
+--
+-- CREATE TABLE outbox_events_partitioned (
+--     id VARCHAR(64) NOT NULL,
+--     aggregate_type VARCHAR(64) NOT NULL,
+--     aggregate_id VARCHAR(64) NOT NULL,
+--     event_type VARCHAR(64) NOT NULL,
+--     topic VARCHAR(128) NOT NULL,
+--     partition_key VARCHAR(64) NOT NULL,
+--     payload TEXT NOT NULL,
+--     status VARCHAR(32) NOT NULL,
+--     retry_count INT NOT NULL DEFAULT 0,
+--     next_attempt_at TIMESTAMP,
+--     last_error TEXT,
+--     created_at TIMESTAMP NOT NULL,
+--     published_at TIMESTAMP,
+--     PRIMARY KEY (id, created_at)
+-- ) PARTITION BY RANGE (created_at);
