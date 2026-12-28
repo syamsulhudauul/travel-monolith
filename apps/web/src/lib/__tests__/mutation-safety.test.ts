@@ -7,28 +7,21 @@ import {
   normalizeApiBaseUrl,
   setApiMode,
 } from "../api";
-import { clearSession, storeSession } from "../auth";
+import { resetAuthStateForTests } from "../auth";
 import { mockListBookings, resetMockStoreForTests } from "../mock-api";
 
-describe("mutation safety and bearer auth headers", () => {
+describe("mutation safety and HttpOnly cookie credentials", () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
     resetMockStoreForTests();
-    clearSession();
+    resetAuthStateForTests();
     setApiMode("live");
-    storeSession({
-      token: "jwt-test-token-123",
-      userId: "usr-ari",
-      email: "ari@example.com",
-      name: "Ari Pratama",
-      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-    });
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
-    clearSession();
+    resetAuthStateForTests();
     setApiMode("live");
     vi.restoreAllMocks();
   });
@@ -74,8 +67,9 @@ describe("mutation safety and bearer auth headers", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.credentials).toBe("include");
     const headers = init.headers as Record<string, string>;
-    expect(headers.Authorization).toBe("Bearer jwt-test-token-123");
+    expect(headers.Authorization).toBeUndefined();
     expect(headers["Idempotency-Key"]).toBe(idemKey);
     expect(headers["X-Caller-Id"]).toBeUndefined();
   });
@@ -111,8 +105,9 @@ describe("mutation safety and bearer auth headers", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.credentials).toBe("include");
     const headers = init.headers as Record<string, string>;
-    expect(headers.Authorization).toBe("Bearer jwt-test-token-123");
+    expect(headers.Authorization).toBeUndefined();
     expect(headers["Idempotency-Key"]).toBe(idemKey);
     expect(headers["X-Caller-Id"]).toBeUndefined();
   });

@@ -9,11 +9,11 @@ import {
   CheckCircle2,
   Clock,
   Lock,
-  LogIn,
   RotateCw,
   ShieldAlert,
   XCircle,
 } from "lucide-react";
+import { AuthForm } from "@/components/AuthForm";
 import { useAuth } from "@/components/AuthProvider";
 import {
   ApiProblemError,
@@ -30,7 +30,7 @@ const TIMELINE_STEPS = ["HOLD", "PAYMENT_PENDING", "CONFIRMED", "CANCELLED"];
 export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
   const bookingId = params.id;
-  const { session, signingIn, signIn, signOut } = useAuth();
+  const { user, isLoading, logout } = useAuth();
 
   const [booking, setBooking] = useState<BookingDto | null>(null);
   const [loading, setLoading] = useState(false);
@@ -45,11 +45,8 @@ export default function BookingDetailPage() {
     null,
   );
 
-  const [signInEmail, setSignInEmail] = useState("ari@example.com");
-  const [signInName, setSignInName] = useState("Ari Pratama");
-
   useEffect(() => {
-    if (!session) {
+    if (!user) {
       setBooking(null);
       setLoading(false);
       return;
@@ -66,7 +63,7 @@ export default function BookingDetailPage() {
         setBooking(null);
         if (err instanceof ApiProblemError) {
           if (err.problem.status === 401) {
-            signOut();
+            void logout();
             setErrorMsg("Your session expired. Please sign in again.");
           } else if (err.problem.status === 403) {
             setErrorMsg(
@@ -89,7 +86,7 @@ export default function BookingDetailPage() {
     return () => {
       active = false;
     };
-  }, [bookingId, session, signOut]);
+  }, [bookingId, user, logout]);
 
   const handleConfirmCancel = async (retryKey?: string) => {
     if (!booking) return;
@@ -121,7 +118,15 @@ export default function BookingDetailPage() {
     }
   };
 
-  if (!session) {
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12">
+        <div className="h-72 animate-pulse rounded-2xl bg-white" />
+      </div>
+    );
+  }
+
+  if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-xs sm:p-8">
@@ -131,94 +136,21 @@ export default function BookingDetailPage() {
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#171717]">
             Sign in to view booking details
           </h1>
-          <p className="mt-1.5 text-sm text-[#52525B]">
-            Booking details and cancellation actions require an active bearer
+          <p className="mt-1.5 mb-5 text-sm text-[#52525B]">
+            Booking details and cancellation actions require an active account
             session.
           </p>
 
           {errorMsg && (
             <div
               role="alert"
-              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#BF0000]"
+              className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#BF0000]"
             >
               {errorMsg}
             </div>
           )}
 
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setErrorMsg(null);
-              try {
-                await signIn(signInEmail, signInName);
-              } catch (err) {
-                setErrorMsg(
-                  err instanceof Error ? err.message : "Sign in failed.",
-                );
-              }
-            }}
-            className="mt-5 space-y-3"
-          >
-            <div>
-              <label
-                htmlFor="booking-detail-auth-email"
-                className="block text-xs font-medium text-[#52525B]"
-              >
-                Guest Email
-              </label>
-              <input
-                id="booking-detail-auth-email"
-                type="email"
-                required
-                value={signInEmail}
-                onChange={(e) => setSignInEmail(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3.5 py-2.5 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="booking-detail-auth-name"
-                className="block text-xs font-medium text-[#52525B]"
-              >
-                Guest Name
-              </label>
-              <input
-                id="booking-detail-auth-name"
-                type="text"
-                required
-                value={signInName}
-                onChange={(e) => setSignInName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3.5 py-2.5 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div className="flex flex-col gap-2 pt-2">
-              <button
-                type="submit"
-                disabled={signingIn}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#BF0000] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#990000] disabled:opacity-60"
-              >
-                <LogIn className="h-4 w-4" />
-                {signingIn ? "Signing In..." : "Sign In"}
-              </button>
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={async () => {
-                  setErrorMsg(null);
-                  try {
-                    await signIn("ari@example.com", "Ari Pratama");
-                  } catch (err) {
-                    setErrorMsg(
-                      err instanceof Error ? err.message : "Sign in failed.",
-                    );
-                  }
-                }}
-                className="w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-4 py-2.5 text-xs font-semibold text-[#171717] hover:bg-white disabled:opacity-60"
-              >
-                1-Click Guest Login (ari@example.com)
-              </button>
-            </div>
-          </form>
+          <AuthForm idPrefix="booking-detail-auth" />
         </div>
       </div>
     );

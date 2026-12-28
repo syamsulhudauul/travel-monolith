@@ -54,7 +54,7 @@ function HotelDetailContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { currency } = useCurrency();
-  const { session, signIn } = useAuth();
+  const { user, openAuthModal } = useAuth();
 
   const hotelId = params.id;
   const checkIn = searchParams.get("checkIn") ?? defaultDate(7);
@@ -65,12 +65,8 @@ function HotelDetailContent() {
   const [hotel, setHotel] = useState<HotelDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
-  const [guestName, setGuestName] = useState(
-    () => session?.name ?? "Ari Pratama",
-  );
-  const [guestEmail, setGuestEmail] = useState(
-    () => session?.email ?? "ari@example.com",
-  );
+  const [guestName, setGuestName] = useState(() => user?.name ?? "");
+  const [guestEmail, setGuestEmail] = useState(() => user?.email ?? "");
   const [holdingPlanId, setHoldingPlanId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uncertainHold, setUncertainHold] = useState<{
@@ -78,6 +74,13 @@ function HotelDetailContent() {
     plan: RatePlanDto;
     idempotencyKey: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      setGuestName((prev) => prev || user.name);
+      setGuestEmail((prev) => prev || user.email);
+    }
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +108,15 @@ function HotelDetailContent() {
     retryIdempotencyKey?: string,
   ) => {
     if (!hotel) return;
+    if (!user) {
+      setErrorMsg(
+        "Please sign in or register an account before holding a room.",
+      );
+      openAuthModal();
+      return;
+    }
+    const resolvedGuestName = guestName.trim() || user.name;
+    const resolvedGuestEmail = guestEmail.trim() || user.email;
     setErrorMsg(null);
     setUncertainHold(null);
     const intentId = `hold:${hotel.hotelId}:${room.roomTypeId}:${plan.ratePlanId}:${checkIn}:${checkOut}`;
@@ -112,11 +124,6 @@ function HotelDetailContent() {
       retryIdempotencyKey ?? getOrCreateIdempotencyKey(intentId);
     setHoldingPlanId(`${room.roomTypeId}:${plan.ratePlanId}`);
     try {
-      const normalizedGuestEmail = guestEmail.trim().toLowerCase();
-      if (!session || session.email.toLowerCase() !== normalizedGuestEmail) {
-        await signIn(guestEmail, guestName);
-      }
-
       const res = await createHold(
         {
           hotelId: hotel.hotelId,
@@ -128,8 +135,8 @@ function HotelDetailContent() {
           guests,
           currency,
           expectedTotalAmount: plan.total.amount,
-          guestName,
-          guestEmail,
+          guestName: resolvedGuestName,
+          guestEmail: resolvedGuestEmail,
           lockStrategy: "CONDITIONAL",
         },
         idempotencyKey,
@@ -272,6 +279,20 @@ function HotelDetailContent() {
               <p className="text-[11px] text-[#71717A]">
                 Stay: {checkIn} → {checkOut} · {rooms} room · {guests} guests
               </p>
+              {!user && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                  <p className="font-medium">
+                    Sign in or register required to lock a room hold.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openAuthModal}
+                    className="mt-1.5 font-semibold text-[#BF0000] underline hover:text-[#990000]"
+                  >
+                    Sign In / Register now
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -104,43 +104,66 @@ export default function OpsScaleLabPage() {
       </div>
 
       {/* Live Metric Cards */}
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-6">
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
         {[
           {
             label: "Outbox Pending",
             value: metrics ? String(metrics.outboxPendingCount) : "—",
+            alert: false,
+          },
+          {
+            label: "Outbox Failed",
+            value: metrics ? String(metrics.outboxFailedCount) : "—",
+            alert: Boolean(metrics && metrics.outboxFailedCount > 0),
           },
           {
             label: "Oldest Outbox Age",
             value: metrics ? `${metrics.outboxOldestAgeSeconds}s` : "—",
+            alert: false,
           },
           {
             label: "Active Holds",
             value: metrics ? String(metrics.activeHoldsCount) : "—",
+            alert: false,
           },
           {
             label: "Confirmed Bookings",
             value: metrics ? String(metrics.confirmedBookingsCount) : "—",
+            alert: false,
           },
           {
             label: "Cache Hit Ratio",
             value: metrics ? `${cacheHitRatio}%` : "—",
+            alert: false,
           },
           {
             label: "DB Pool Active",
             value: metrics
               ? `${metrics.dbPoolActive} / ${metrics.dbPoolMax}`
               : "—",
+            alert: false,
           },
         ].map((card) => (
           <div
             key={card.label}
-            className="rounded-2xl border border-[#E5E2DC] bg-white p-4 shadow-2xs"
+            className={`rounded-2xl border p-4 shadow-2xs ${
+              card.alert
+                ? "border-red-300 bg-red-50"
+                : "border-[#E5E2DC] bg-white"
+            }`}
           >
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+            <div
+              className={`text-[11px] font-medium uppercase tracking-wider ${
+                card.alert ? "text-[#BF0000]" : "text-[#71717A]"
+              }`}
+            >
               {card.label}
             </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-[#171717]">
+            <div
+              className={`mt-2 font-mono text-2xl font-bold ${
+                card.alert ? "text-[#BF0000]" : "text-[#171717]"
+              }`}
+            >
               {card.value}
             </div>
           </div>

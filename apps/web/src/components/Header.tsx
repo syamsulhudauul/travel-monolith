@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogIn, LogOut, RefreshCw, User, X } from "lucide-react";
+import { AuthForm } from "./AuthForm";
 import { useAuth } from "./AuthProvider";
 import { useCurrency } from "./CurrencyProvider";
 import type { CurrencyCode } from "@/lib/types";
@@ -14,39 +15,14 @@ export function Header() {
   const pathname = usePathname();
   const { currency, setCurrency, apiMode, probing, retryLiveApi } =
     useCurrency();
-  const { session, signingIn, signIn, signOut } = useAuth();
-
-  const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const [emailInput, setEmailInput] = useState("ari@example.com");
-  const [nameInput, setNameInput] = useState("Ari Pratama");
-  const [authError, setAuthError] = useState<string | null>(null);
+  const { user, logout, authModalOpen, openAuthModal, closeAuthModal } =
+    useAuth();
 
   const navItems = [
     { href: "/search", label: "Search" },
     { href: "/bookings", label: "My Bookings" },
     { href: "/ops", label: "Scale Lab" },
   ];
-
-  const handleSignInSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    try {
-      await signIn(emailInput, nameInput);
-      setAuthDialogOpen(false);
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Sign in failed.");
-    }
-  };
-
-  const handleQuickDemoSignIn = async () => {
-    setAuthError(null);
-    try {
-      await signIn("ari@example.com", "Ari Pratama");
-      setAuthDialogOpen(false);
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Sign in failed.");
-    }
-  };
 
   return (
     <>
@@ -127,16 +103,16 @@ export function Header() {
               ))}
             </div>
 
-            {session ? (
+            {user ? (
               <div className="flex items-center gap-1.5 rounded-full border border-[#E5E2DC] bg-white py-1 pl-2.5 pr-1.5 text-xs">
                 <User className="h-3.5 w-3.5 text-[#BF0000]" />
                 <span className="hidden max-w-[120px] truncate font-medium text-[#171717] sm:inline">
-                  {session.name}
+                  {user.name}
                 </span>
                 <button
                   type="button"
-                  onClick={signOut}
-                  title={`Signed in as ${session.email}. Click to sign out.`}
+                  onClick={() => void logout()}
+                  title={`Signed in as ${user.email}. Click to sign out.`}
                   className="inline-flex items-center gap-1 rounded-full bg-[#FAF9F7] px-2 py-0.5 text-[11px] font-semibold text-[#52525B] hover:bg-red-50 hover:text-[#BF0000]"
                 >
                   <LogOut className="h-3 w-3" />
@@ -146,7 +122,7 @@ export function Header() {
             ) : (
               <button
                 type="button"
-                onClick={() => setAuthDialogOpen(true)}
+                onClick={openAuthModal}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-semibold text-[#171717] transition-colors hover:border-[#BF0000]/40 hover:text-[#BF0000]"
               >
                 <LogIn className="h-3.5 w-3.5" />
@@ -200,90 +176,32 @@ export function Header() {
         </div>
       </header>
 
-      {authDialogOpen && (
+      {authModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Guest Sign In"
+          aria-label="Account Sign In or Register"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
         >
           <div className="w-full max-w-md rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#171717]">
-                Guest Session Sign In
+                TabiTravel Account
               </h2>
               <button
                 type="button"
-                onClick={() => setAuthDialogOpen(false)}
+                onClick={closeAuthModal}
                 className="rounded-lg p-1 text-[#71717A] hover:bg-[#FAF9F7] hover:text-[#171717]"
                 aria-label="Close sign in dialog"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-[#52525B]">
-              Authenticate with a bearer session token to create holds and view
-              bookings.
+            <p className="mt-1 mb-4 text-xs text-[#52525B]">
+              Sign in or create an account to hold rooms and manage bookings.
             </p>
 
-            <form onSubmit={handleSignInSubmit} className="mt-4 space-y-3">
-              <div>
-                <label
-                  htmlFor="header-auth-email"
-                  className="block text-xs font-medium text-[#52525B]"
-                >
-                  Email
-                </label>
-                <input
-                  id="header-auth-email"
-                  type="email"
-                  required
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3 py-2 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="header-auth-name"
-                  className="block text-xs font-medium text-[#52525B]"
-                >
-                  Full Name
-                </label>
-                <input
-                  id="header-auth-name"
-                  type="text"
-                  required
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3 py-2 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              {authError && (
-                <p role="alert" className="text-xs font-medium text-[#BF0000]">
-                  {authError}
-                </p>
-              )}
-
-              <div className="flex flex-col gap-2 pt-2">
-                <button
-                  type="submit"
-                  disabled={signingIn}
-                  className="w-full rounded-xl bg-[#BF0000] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#990000] disabled:opacity-60"
-                >
-                  {signingIn ? "Signing In..." : "Sign In"}
-                </button>
-                <button
-                  type="button"
-                  disabled={signingIn}
-                  onClick={() => void handleQuickDemoSignIn()}
-                  className="w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-4 py-2 text-xs font-semibold text-[#171717] hover:bg-white disabled:opacity-60"
-                >
-                  1-Click Demo Guest (ari@example.com)
-                </button>
-              </div>
-            </form>
+            <AuthForm idPrefix="header-auth" onSuccess={closeAuthModal} />
           </div>
         </div>
       )}
