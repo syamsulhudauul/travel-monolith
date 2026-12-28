@@ -19,3 +19,9 @@ tabitravel:
     enabled: false
   cors:
     allowed-origins: http://localhost:3000
+  security:
+    token-secret: ${TABITRAVEL_TOKEN_SECRET:tabitravel-standalone-dev-token-secret-2026}
+  payment:
+    webhook-secret: ${TABITRAVEL_WEBHOOK_SECRET:tabitravel-standalone-dev-webhook-secret-2026}
+  ops:
+    lab-enabled: true

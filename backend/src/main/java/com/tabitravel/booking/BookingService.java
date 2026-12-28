@@ -167,6 +167,7 @@ public class BookingService {
                     now.plus(HOLD_TTL_MINUTES, ChronoUnit.MINUTES),
                     now
             );
+            booking.setOwnerUserId(callerId);
             bookingRepository.save(booking);
 
             List<BookingNightEntity> nights = new ArrayList<>(stay.nights());
@@ -213,6 +214,9 @@ public class BookingService {
         CancelBookingResponse response = transactionTemplate.execute(status -> {
             BookingEntity booking = bookingRepository.findById(bookingId)
                     .orElseThrow(() -> new DomainException(ErrorCode.NOT_FOUND, "Booking not found: " + bookingId));
+            if (booking.getOwnerUserId() == null || !booking.getOwnerUserId().equals(callerId)) {
+                throw new DomainException(ErrorCode.FORBIDDEN, "Booking does not belong to authenticated user");
+            }
 
             BookingStatus previousStatus = booking.getStatus();
             int partialRefundPercent = catalogQueryPort.findRatePlanById(booking.getRatePlanId())
@@ -279,15 +283,18 @@ public class BookingService {
     }
 
     @Transactional(readOnly = true)
-    public BookingDto getBooking(String bookingId) {
+    public BookingDto getBooking(String bookingId, String ownerUserId) {
         BookingEntity booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new DomainException(ErrorCode.NOT_FOUND, "Booking not found: " + bookingId));
+        if (booking.getOwnerUserId() == null || !booking.getOwnerUserId().equals(ownerUserId)) {
+            throw new DomainException(ErrorCode.FORBIDDEN, "Booking does not belong to authenticated user");
+        }
         return bookingMapper.toDto(booking);
     }
 
     @Transactional(readOnly = true)
-    public BookingListResponse listByGuestEmail(String guestEmail) {
-        List<BookingDto> items = bookingRepository.findByGuestEmailOrderByCreatedAtDesc(guestEmail).stream()
+    public BookingListResponse listByOwnerUserId(String ownerUserId) {
+        List<BookingDto> items = bookingRepository.findByOwnerUserIdOrderByCreatedAtDesc(ownerUserId).stream()
                 .map(bookingMapper::toDto)
                 .toList();
         return new BookingListResponse(items, items.size());

@@ -9,6 +9,7 @@ import com.tabitravel.common.error.ErrorCode;
 import com.tabitravel.common.time.Stay;
 import com.tabitravel.inventory.InventoryService;
 import com.tabitravel.outbox.OutboxWriter;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -21,6 +22,7 @@ import java.time.Instant;
 public class PaymentWebhookService {
 
     private final PaymentAttemptRepository paymentAttemptRepository;
+    private final WebhookEventRepository webhookEventRepository;
     private final BookingRepository bookingRepository;
     private final InventoryService inventoryService;
     private final OutboxWriter outboxWriter;
@@ -31,6 +33,7 @@ public class PaymentWebhookService {
 
     public PaymentWebhookService(
             PaymentAttemptRepository paymentAttemptRepository,
+            WebhookEventRepository webhookEventRepository,
             BookingRepository bookingRepository,
             InventoryService inventoryService,
             OutboxWriter outboxWriter,
@@ -40,6 +43,7 @@ public class PaymentWebhookService {
             Clock clock
     ) {
         this.paymentAttemptRepository = paymentAttemptRepository;
+        this.webhookEventRepository = webhookEventRepository;
         this.bookingRepository = bookingRepository;
         this.inventoryService = inventoryService;
         this.outboxWriter = outboxWriter;
@@ -61,24 +65,34 @@ public class PaymentWebhookService {
     }
 
     public void handleWebhook(PaymentWebhookRequest request, String correlationId) {
-        ReconciliationPlan plan = transactionTemplate.execute(status -> {
-            if (paymentAttemptRepository.existsByProviderEventId(request.providerEventId())) {
-                return new ReconciliationPlan(true, false, null, null, null, null, null);
-            }
+        ReconciliationPlan plan;
+        try {
+            plan = transactionTemplate.execute(status -> {
+                if (webhookEventRepository.existsById(request.providerEventId())
+                        || paymentAttemptRepository.existsByProviderEventId(request.providerEventId())) {
+                    return new ReconciliationPlan(true, false, null, null, null, null, null);
+                }
 
-            PaymentAttemptEntity attempt = paymentAttemptRepository.findByProviderAttemptId(request.providerAttemptId())
-                    .orElseThrow(() -> new DomainException(
-                            ErrorCode.NOT_FOUND,
-                            "Payment attempt not found for providerAttemptId: " + request.providerAttemptId()
-                    ));
-            BookingEntity booking = bookingRepository.findById(attempt.getBookingId())
-                    .orElseThrow(() -> new DomainException(
-                            ErrorCode.NOT_FOUND,
-                            "Booking not found: " + attempt.getBookingId()
-                    ));
+                Instant now = clock.instant();
+                webhookEventRepository.saveAndFlush(new WebhookEventEntity(
+                        request.providerEventId(),
+                        request.providerAttemptId(),
+                        request.status().name(),
+                        now
+                ));
 
-            Instant now = clock.instant();
-            switch (request.status()) {
+                PaymentAttemptEntity attempt = paymentAttemptRepository.findByProviderAttemptId(request.providerAttemptId())
+                        .orElseThrow(() -> new DomainException(
+                                ErrorCode.NOT_FOUND,
+                                "Payment attempt not found for providerAttemptId: " + request.providerAttemptId()
+                        ));
+                BookingEntity booking = bookingRepository.findById(attempt.getBookingId())
+                        .orElseThrow(() -> new DomainException(
+                                ErrorCode.NOT_FOUND,
+                                "Booking not found: " + attempt.getBookingId()
+                        ));
+
+                switch (request.status()) {
                 case CAPTURED -> {
                     if (booking.getStatus() == BookingStatus.PAYMENT_PENDING) {
                         attempt.markCaptured(request.providerEventId(), now);
@@ -130,6 +144,10 @@ public class PaymentWebhookService {
             return new ReconciliationPlan(false, false, attempt.getId(), booking.getId(),
                     attempt.getProviderAttemptId(), attempt.getAmount(), attempt.getCurrency());
         });
+        } catch (DataIntegrityViolationException ex) {
+            // Concurrent duplicate providerEventId hit PRIMARY KEY constraint -> idempotent 200 OK
+            return;
+        }
 
         if (plan != null && !plan.alreadyProcessed() && plan.needsVoidOrRefund()) {
             // External gateway refund call strictly outside DB transaction

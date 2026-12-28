@@ -1,6 +1,7 @@
 package com.tabitravel.ops;
 
 import jakarta.validation.Valid;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/ops")
+@ConditionalOnProperty(name = "tabitravel.ops.lab-enabled", havingValue = "true")
 public class OpsController {
 
     private final OpsService opsService;
