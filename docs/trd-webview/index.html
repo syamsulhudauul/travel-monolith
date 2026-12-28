@@ -56,6 +56,7 @@
         FE: <code>26/26</code> · P0s: <code>0</code>
       </div>
     </aside>
+    <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
 
     <main class="main">
       <!-- Section 1: Overview & Interactive System Topology -->
@@ -80,8 +81,19 @@
         </div>
 
         <div class="split-panel">
-          <div class="svg-stage">
-            <svg id="topologySvg" viewBox="0 0 1130 320" role="img" aria-label="Interactive TabiTravel System Topology"></svg>
+          <div class="diagram-card">
+            <div class="diagram-toolbar">
+              <span class="diagram-toolbar-label">Interactive Topology · Click any node</span>
+              <div class="diagram-toolbar-group">
+                <button id="topoZoomOut" class="btn btn-sm" type="button" aria-label="Zoom out topology">Zoom −</button>
+                <button id="topoZoomReset" class="btn btn-sm" type="button" aria-label="Reset topology zoom">100%</button>
+                <button id="topoZoomIn" class="btn btn-sm" type="button" aria-label="Zoom in topology">Zoom +</button>
+                <button id="topoExpand" class="btn btn-sm btn-primary" type="button" aria-label="Expand topology fullscreen">Expand Fullscreen</button>
+              </div>
+            </div>
+            <div id="topoStage" class="svg-stage">
+              <svg id="topologySvg" viewBox="0 0 1300 340" role="img" aria-label="Interactive TabiTravel System Topology"></svg>
+            </div>
           </div>
           <aside id="topoInspector" class="inspector" aria-live="polite"></aside>
         </div>
@@ -105,9 +117,25 @@
           <button class="pill" data-domain="ops" type="button">Auth, Outbox &amp; Go Dedup</button>
         </div>
 
+        <div class="quick-picker-wrap">
+          <div class="quick-picker-label">Quick Table Picker (tap any table to inspect)</div>
+          <div id="schemaQuickPicker" class="quick-picker" role="group" aria-label="Quick Table Picker"></div>
+        </div>
+
         <div class="split-panel">
-          <div class="svg-stage">
-            <svg id="schemaSvg" viewBox="0 0 850 365" role="img" aria-label="Interactive Entity Relationship Diagram"></svg>
+          <div class="diagram-card">
+            <div class="diagram-toolbar">
+              <span class="diagram-toolbar-label">ER Diagram · 18 Tables</span>
+              <div class="diagram-toolbar-group">
+                <button id="schemaZoomOut" class="btn btn-sm" type="button" aria-label="Zoom out ER diagram">Zoom −</button>
+                <button id="schemaZoomReset" class="btn btn-sm" type="button" aria-label="Reset ER diagram zoom">100%</button>
+                <button id="schemaZoomIn" class="btn btn-sm" type="button" aria-label="Zoom in ER diagram">Zoom +</button>
+                <button id="schemaExpand" class="btn btn-sm btn-primary" type="button" aria-label="Expand ER diagram fullscreen">Expand Fullscreen</button>
+              </div>
+            </div>
+            <div id="schemaStage" class="svg-stage">
+              <svg id="schemaSvg" viewBox="0 0 1120 416" role="img" aria-label="Interactive Entity Relationship Diagram"></svg>
+            </div>
           </div>
           <aside id="schemaInspector" class="inspector" aria-live="polite"></aside>
         </div>
@@ -354,6 +382,22 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <div id="diagramModal" class="diagram-modal" role="dialog" aria-modal="true" aria-labelledby="diagramModalTitle" hidden>
+    <div class="diagram-modal-backdrop" data-modal-close></div>
+    <div class="diagram-modal-dialog">
+      <div class="diagram-modal-header">
+        <strong id="diagramModalTitle">Diagram</strong>
+        <div class="diagram-toolbar-group">
+          <button id="modalZoomOut" class="btn btn-sm" type="button" aria-label="Zoom out">Zoom −</button>
+          <button id="modalZoomReset" class="btn btn-sm" type="button" aria-label="Reset zoom">100%</button>
+          <button id="modalZoomIn" class="btn btn-sm" type="button" aria-label="Zoom in">Zoom +</button>
+          <button id="modalCloseBtn" class="btn btn-sm btn-primary" type="button" aria-label="Close fullscreen">Close ✕</button>
+        </div>
+      </div>
+      <div id="diagramModalBody" class="diagram-modal-body"></div>
+    </div>
   </div>
 
   <script type="module" src="app.js"></script>

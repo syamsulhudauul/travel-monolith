@@ -27,23 +27,135 @@ function initThemeAndNav() {
 
   const menuToggle = $("#menuToggle");
   const sidebar = $("#sidebar");
-  menuToggle.addEventListener("click", () => {
-    const open = sidebar.classList.toggle("open");
+  const backdrop = $("#sidebarBackdrop");
+
+  function setDrawer(open) {
+    sidebar.classList.toggle("open", open);
     menuToggle.setAttribute("aria-expanded", String(open));
+    if (backdrop) backdrop.hidden = !open;
+  }
+
+  menuToggle.addEventListener("click", () => {
+    setDrawer(!sidebar.classList.contains("open"));
+  });
+
+  if (backdrop) {
+    backdrop.addEventListener("click", () => setDrawer(false));
+  }
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && sidebar.classList.contains("open")) {
+      setDrawer(false);
+    }
   });
 
   $$(".nav-link").forEach((link) => {
     link.addEventListener("click", () => {
       $$(".nav-link").forEach((l) => l.classList.remove("active"));
       link.classList.add("active");
-      sidebar.classList.remove("open");
-      menuToggle.setAttribute("aria-expanded", "false");
+      setDrawer(false);
     });
   });
 }
 
+// Diagram Zoom & Fullscreen Modal Controller
+const diagramModalState = {
+  activeSvg: null,
+  originStage: null,
+  modalZoom: 1,
+  onSyncZoom: null
+};
+
+function applySvgZoom(svg, zoom, resetBtn) {
+  const pct = Math.round(zoom * 100);
+  svg.style.width = pct === 100 ? "100%" : `${pct}%`;
+  if (resetBtn) resetBtn.textContent = `${pct}%`;
+}
+
+function initDiagramModal() {
+  const modal = $("#diagramModal");
+  const body = $("#diagramModalBody");
+  const titleEl = $("#diagramModalTitle");
+  const zoomOutBtn = $("#modalZoomOut");
+  const zoomResetBtn = $("#modalZoomReset");
+  const zoomInBtn = $("#modalZoomIn");
+  const closeBtn = $("#modalCloseBtn");
+
+  function closeModal() {
+    if (modal.hidden) return;
+    if (diagramModalState.activeSvg && diagramModalState.originStage) {
+      diagramModalState.originStage.appendChild(diagramModalState.activeSvg);
+      if (diagramModalState.onSyncZoom) diagramModalState.onSyncZoom();
+    }
+    diagramModalState.activeSvg = null;
+    diagramModalState.originStage = null;
+    diagramModalState.onSyncZoom = null;
+    modal.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  function setModalZoom(next) {
+    diagramModalState.modalZoom = Math.min(2, Math.max(0.75, Number(next.toFixed(2))));
+    if (diagramModalState.activeSvg) {
+      applySvgZoom(diagramModalState.activeSvg, diagramModalState.modalZoom, zoomResetBtn);
+    }
+  }
+
+  zoomOutBtn.addEventListener("click", () => setModalZoom(diagramModalState.modalZoom - 0.25));
+  zoomInBtn.addEventListener("click", () => setModalZoom(diagramModalState.modalZoom + 0.25));
+  zoomResetBtn.addEventListener("click", () => setModalZoom(1));
+  closeBtn.addEventListener("click", closeModal);
+  $$("[data-modal-close]", modal).forEach((el) => el.addEventListener("click", closeModal));
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !modal.hidden) closeModal();
+  });
+
+  return function openDiagramModal({ svg, stage, title, onRestore }) {
+    if (!modal.hidden) closeModal();
+    diagramModalState.activeSvg = svg;
+    diagramModalState.originStage = stage;
+    diagramModalState.onSyncZoom = onRestore;
+    diagramModalState.modalZoom = 1;
+    titleEl.textContent = title;
+    body.innerHTML = "";
+    body.appendChild(svg);
+    applySvgZoom(svg, 1, zoomResetBtn);
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+    closeBtn.focus();
+  };
+}
+
+function bindDiagramControls({ svg, stageId, zoomOutId, zoomResetId, zoomInId, expandId, modalTitle, openModal }) {
+  let zoom = 1;
+  const stage = $(stageId);
+  const resetBtn = $(zoomResetId);
+
+  function sync() {
+    applySvgZoom(svg, zoom, resetBtn);
+  }
+
+  $(zoomOutId).addEventListener("click", () => {
+    zoom = Math.min(2, Math.max(0.75, Number((zoom - 0.25).toFixed(2))));
+    sync();
+  });
+  $(zoomInId).addEventListener("click", () => {
+    zoom = Math.min(2, Math.max(0.75, Number((zoom + 0.25).toFixed(2))));
+    sync();
+  });
+  resetBtn.addEventListener("click", () => {
+    zoom = 1;
+    sync();
+  });
+  $(expandId).addEventListener("click", () => {
+    openModal({ svg, stage, title: modalTitle, onRestore: sync });
+  });
+
+  sync();
+}
+
 // 2. Section 1: KPIs & Interactive Topology SVG
-function initTopology() {
+function initTopology(openModal) {
   $("#kpiGrid").innerHTML = KPIS.map((k) => `
     <div class="kpi-item">
       <div class="kpi-value">${esc(k.value)}</div>
@@ -58,11 +170,18 @@ function initTopology() {
   const nodeMap = Object.fromEntries(TOPOLOGY_NODES.map((n) => [n.id, n]));
 
   function renderSvg() {
+    const clipDefs = TOPOLOGY_NODES.map((n) => `
+      <clipPath id="clip-topo-${n.id}">
+        <rect x="${n.x + 6}" y="${n.y + 4}" width="${n.w - 12}" height="${n.h - 8}" rx="6"></rect>
+      </clipPath>
+    `).join("");
+
     const defs = `
       <defs>
         <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.7" />
         </marker>
+        ${clipDefs}
       </defs>
     `;
 
@@ -89,9 +208,12 @@ function initTopology() {
       const isSel = n.id === selectedId;
       return `
         <g class="svg-node ${isSel ? "selected" : ""} ${match ? "" : "dimmed"}" data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(n.title)}">
+          <title>${esc(n.title)} — ${esc(n.subtitle)}</title>
           <rect class="node-box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10"></rect>
-          <text x="${n.x + 12}" y="${n.y + 26}" font-size="13" font-weight="700" fill="var(--text)">${esc(n.title)}</text>
-          <text x="${n.x + 12}" y="${n.y + 46}" font-size="11" fill="var(--text-muted)">${esc(n.subtitle)}</text>
+          <g clip-path="url(#clip-topo-${n.id})">
+            <text x="${n.x + 14}" y="${n.y + 28}" font-size="12.5" font-weight="700" fill="var(--text)">${esc(n.title)}</text>
+            <text x="${n.x + 14}" y="${n.y + 49}" font-size="10.5" fill="var(--text-muted)">${esc(n.subtitle)}</text>
+          </g>
         </g>
       `;
     }).join("");
@@ -158,16 +280,73 @@ function initTopology() {
 
   renderSvg();
   renderInspector();
+  bindDiagramControls({
+    svg,
+    stageId: "#topoStage",
+    zoomOutId: "#topoZoomOut",
+    zoomResetId: "#topoZoomReset",
+    zoomInId: "#topoZoomIn",
+    expandId: "#topoExpand",
+    modalTitle: "TabiTravel System Topology",
+    openModal
+  });
+}
+
+function splitTableName(name) {
+  if (name.length <= 22) return [name];
+  const mid = Math.floor(name.length / 2);
+  let bestIdx = -1;
+  let bestDist = Infinity;
+  for (let i = 1; i < name.length - 1; i++) {
+    if (name[i] === "_") {
+      const dist = Math.abs(i - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+  }
+  if (bestIdx === -1) return [name.slice(0, mid), name.slice(mid)];
+  return [name.slice(0, bestIdx + 1), name.slice(bestIdx + 1)];
 }
 
 // 3. Section 2: Interactive ER Diagram & Schema Explorer
-function initSchema() {
+function initSchema(openModal) {
   const svg = $("#schemaSvg");
   let activeDomain = "all";
   let selectedTable = "room_inventory";
   const tableMap = Object.fromEntries(SCHEMA_TABLES.map((t) => [t.name, t]));
 
+  function selectTable(name) {
+    selectedTable = name;
+    renderSvg();
+    renderQuickPicker();
+    renderInspector();
+  }
+
+  function renderQuickPicker() {
+    $("#schemaQuickPicker").innerHTML = SCHEMA_TABLES.map((t) => {
+      const match = activeDomain === "all" || t.domain === activeDomain;
+      const isSel = t.name === selectedTable;
+      return `<button class="quick-chip ${isSel ? "active" : ""} ${match ? "" : "dimmed"}" data-pick-table="${esc(t.name)}" type="button">${esc(t.name)}</button>`;
+    }).join("");
+
+    $$("[data-pick-table]", $("#schemaQuickPicker")).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectTable(btn.getAttribute("data-pick-table"));
+      });
+    });
+  }
+
   function renderSvg() {
+    const clipDefs = SCHEMA_TABLES.map((t) => `
+      <clipPath id="clip-tbl-${t.name}">
+        <rect x="${t.x + 8}" y="${t.y + 4}" width="${t.w - 16}" height="${t.h - 8}" rx="4"></rect>
+      </clipPath>
+    `).join("");
+
+    const defs = `<defs>${clipDefs}</defs>`;
+
     const edges = SCHEMA_EDGES.map((e) => {
       const a = tableMap[e.from];
       const b = tableMap[e.to];
@@ -182,22 +361,30 @@ function initSchema() {
     const nodes = SCHEMA_TABLES.map((t) => {
       const match = activeDomain === "all" || t.domain === activeDomain;
       const isSel = t.name === selectedTable;
+      const lines = splitTableName(t.name);
+      const titleSvg = lines.length === 2
+        ? `<text x="${t.x + 14}" y="${t.y + 19}" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--text)">
+             <tspan x="${t.x + 14}" dy="0">${esc(lines[0])}</tspan>
+             <tspan x="${t.x + 14}" dy="14">${esc(lines[1])}</tspan>
+           </text>`
+        : `<text x="${t.x + 14}" y="${t.y + 21}" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--text)">${esc(lines[0])}</text>`;
+      const subY = lines.length === 2 ? t.y + 52 : t.y + 39;
+
       return `
         <g class="svg-node ${isSel ? "selected" : ""} ${match ? "" : "dimmed"}" data-table="${t.name}" tabindex="0" role="button" aria-label="Table ${esc(t.name)}">
+          <title>${esc(t.name)} (${esc(t.migration)} · ${t.columns.length} cols)</title>
           <rect class="node-box" x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="8"></rect>
-          <text x="${t.x + 10}" y="${t.y + 20}" font-size="12" font-weight="700" font-family="var(--font-mono)" fill="var(--text)">${esc(t.name)}</text>
-          <text x="${t.x + 10}" y="${t.y + 36}" font-size="10.5" fill="var(--text-muted)">${esc(t.migration)} · ${t.columns.length} cols</text>
+          <g clip-path="url(#clip-tbl-${t.name})">
+            ${titleSvg}
+            <text x="${t.x + 14}" y="${subY}" font-size="10.5" fill="var(--text-muted)">${esc(t.migration)} · ${t.columns.length} cols</text>
+          </g>
         </g>
       `;
     }).join("");
 
-    svg.innerHTML = edges + nodes;
+    svg.innerHTML = defs + edges + nodes;
     $$("[data-table]", svg).forEach((el) => {
-      const select = () => {
-        selectedTable = el.getAttribute("data-table");
-        renderSvg();
-        renderInspector();
-      };
+      const select = () => selectTable(el.getAttribute("data-table"));
       el.addEventListener("click", select);
       el.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(); }
@@ -240,11 +427,23 @@ function initSchema() {
       pill.classList.add("active");
       activeDomain = pill.getAttribute("data-domain");
       renderSvg();
+      renderQuickPicker();
     });
   });
 
   renderSvg();
+  renderQuickPicker();
   renderInspector();
+  bindDiagramControls({
+    svg,
+    stageId: "#schemaStage",
+    zoomOutId: "#schemaZoomOut",
+    zoomResetId: "#schemaZoomReset",
+    zoomInId: "#schemaZoomIn",
+    expandId: "#schemaExpand",
+    modalTitle: "TabiTravel ER Diagram (18 Tables)",
+    openModal
+  });
 }
 
 // 4. Section 3: Interactive Step-by-Step Request Flows
@@ -634,8 +833,9 @@ function initQuality() {
 // Bootstrap
 document.addEventListener("DOMContentLoaded", () => {
   initThemeAndNav();
-  initTopology();
-  initSchema();
+  const openModal = initDiagramModal();
+  initTopology(openModal);
+  initSchema(openModal);
   initFlows();
   initSimulators();
   initArch();
