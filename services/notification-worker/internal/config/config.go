@@ -22,11 +22,14 @@ type Config struct {
 	WorkerPartitions int
 	MaxRetries       int
 	RetryBaseBackoff time.Duration
-	ProviderMode     string
-	ShutdownTimeout  time.Duration
-	DedupStoreMode   string
-	DedupStorePath   string
-	DedupDatabaseURL string
+	ProviderMode             string
+	EmailAPIBaseURL          string
+	EmailAPIToken            string
+	ShutdownTimeout          time.Duration
+	DedupStoreMode           string
+	DedupStorePath           string
+	DedupDatabaseURL         string
+	AllowSingleNodeFileDedup bool
 }
 
 // Load reads configuration from environment variables with sensible defaults.
@@ -44,11 +47,14 @@ func Load() (Config, error) {
 		WorkerPartitions: getEnvInt("WORKER_PARTITIONS", 8),
 		MaxRetries:       getEnvInt("MAX_RETRIES", 3),
 		RetryBaseBackoff: getEnvDuration("RETRY_BASE_BACKOFF", 50*time.Millisecond),
-		ProviderMode:     strings.ToLower(getEnv("PROVIDER_MODE", "mock")),
-		ShutdownTimeout:  getEnvDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
-		DedupStoreMode:   strings.ToLower(getEnv("DEDUP_STORE_MODE", "file")),
-		DedupStorePath:   getEnv("DEDUP_STORE_PATH", "./data/dedup-state.json"),
-		DedupDatabaseURL: strings.TrimSpace(os.Getenv("DEDUP_DATABASE_URL")),
+		ProviderMode:             strings.ToLower(getEnv("PROVIDER_MODE", "mock")),
+		EmailAPIBaseURL:          strings.TrimSpace(os.Getenv("EMAIL_API_BASE_URL")),
+		EmailAPIToken:            strings.TrimSpace(os.Getenv("EMAIL_API_TOKEN")),
+		ShutdownTimeout:          getEnvDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		DedupStoreMode:           strings.ToLower(getEnv("DEDUP_STORE_MODE", "file")),
+		DedupStorePath:           getEnv("DEDUP_STORE_PATH", "./data/dedup-state.json"),
+		DedupDatabaseURL:         strings.TrimSpace(os.Getenv("DEDUP_DATABASE_URL")),
+		AllowSingleNodeFileDedup: getEnvBool("ALLOW_SINGLE_NODE_FILE_DEDUP", false),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -71,7 +77,10 @@ func (c Config) Validate() error {
 		return fmt.Errorf("DEDUP_STORE_MODE must be 'file', 'postgres', or 'memory', got %q", c.DedupStoreMode)
 	}
 	if appEnv == "production" && dedupMode == "memory" {
-		return fmt.Errorf("DEDUP_STORE_MODE='memory' is forbidden when APP_ENV='production'; use 'file' or 'postgres'")
+		return fmt.Errorf("DEDUP_STORE_MODE='memory' is forbidden when APP_ENV='production'; use 'postgres' (or 'file' with ALLOW_SINGLE_NODE_FILE_DEDUP=true)")
+	}
+	if appEnv == "production" && dedupMode == "file" && !c.AllowSingleNodeFileDedup {
+		return fmt.Errorf("DEDUP_STORE_MODE='file' in APP_ENV='production' requires ALLOW_SINGLE_NODE_FILE_DEDUP=true; use 'postgres' for multi-replica deployments")
 	}
 	if dedupMode == "file" && strings.TrimSpace(c.DedupStorePath) == "" {
 		return fmt.Errorf("DEDUP_STORE_PATH must not be empty when DEDUP_STORE_MODE='file'")
@@ -91,8 +100,11 @@ func (c Config) Validate() error {
 	if c.ShutdownTimeout <= 0 {
 		return fmt.Errorf("SHUTDOWN_TIMEOUT must be > 0, got %s", c.ShutdownTimeout)
 	}
-	if c.ProviderMode != "mock" && c.ProviderMode != "smtp" {
-		return fmt.Errorf("PROVIDER_MODE must be 'mock' or 'smtp', got %q", c.ProviderMode)
+	if c.ProviderMode != "mock" && c.ProviderMode != "smtp" && c.ProviderMode != "http" {
+		return fmt.Errorf("PROVIDER_MODE must be 'mock', 'smtp', or 'http', got %q", c.ProviderMode)
+	}
+	if c.ProviderMode == "http" && strings.TrimSpace(c.EmailAPIBaseURL) == "" {
+		return fmt.Errorf("EMAIL_API_BASE_URL must be set when PROVIDER_MODE='http'")
 	}
 	if c.SMTPPort < 1 || c.SMTPPort > 65535 {
 		return fmt.Errorf("SMTP_PORT must be in [1, 65535], got %d", c.SMTPPort)
@@ -129,6 +141,18 @@ func getEnvDuration(key string, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	return d
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return fallback
+	}
+	return b
 }
 
 func parseCSV(raw string) []string {

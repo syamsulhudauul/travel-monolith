@@ -149,6 +149,13 @@ func (m *MockProvider) ReconcileCount() int {
 }
 
 // SMTPProvider delivers real emails over SMTP (e.g. Mailpit on localhost:1025).
+//
+// Delivery Guarantee Boundary:
+// Raw SMTP has no protocol-level idempotency key enforcement or delivery reconciliation API.
+// While SMTPProvider emits an X-Idempotency-Key header for downstream visibility, a crash or
+// timeout after DATA transmission (ErrUncertainDelivery) cannot be reconciled via SMTP and
+// will result in at-least-once delivery on retry. For strict exactly-once provider reconciliation,
+// use PROVIDER_MODE=http with an idempotent HTTP email API.
 type SMTPProvider struct {
 	addr string
 	from string
@@ -243,7 +250,9 @@ func (p *SMTPProvider) Send(ctx context.Context, intent domain.NotificationInten
 	return "smtp-" + intent.IdempotencyKey, nil
 }
 
-// Reconcile is not supported by raw SMTP; returns false so bounded retry proceeds safely.
+// Reconcile is not supported by the raw SMTP protocol (at-least-once boundary only).
+// It always returns false so bounded retry proceeds; use PROVIDER_MODE=http when provider-side
+// idempotency reconciliation is required.
 func (p *SMTPProvider) Reconcile(ctx context.Context, idempotencyKey string) (bool, string, error) {
 	return false, "", ctx.Err()
 }

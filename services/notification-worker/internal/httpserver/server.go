@@ -18,6 +18,7 @@ type Metrics struct {
 	DeduplicatedTotal  prometheus.Counter
 	DLQTotal           prometheus.Counter
 	SuppressedTotal    prometheus.Counter
+	StoreErrorsTotal   prometheus.Counter
 	ProcessingDuration prometheus.Histogram
 }
 
@@ -42,6 +43,10 @@ func NewMetrics() *Metrics {
 			Name: "tabitravel_notifications_suppressed_total",
 			Help: "Total stale BOOKING_CONFIRMED events suppressed after BOOKING_CANCELLED.",
 		}),
+		StoreErrorsTotal: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "tabitravel_notifications_store_errors_total",
+			Help: "Total fatal deduplication store errors after exhausting retries.",
+		}),
 		ProcessingDuration: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name:    "tabitravel_consumer_processing_duration_seconds",
 			Help:    "End-to-end processing duration per consumed notification event.",
@@ -53,6 +58,7 @@ func NewMetrics() *Metrics {
 		m.DeduplicatedTotal,
 		m.DLQTotal,
 		m.SuppressedTotal,
+		m.StoreErrorsTotal,
 		m.ProcessingDuration,
 	)
 	return m

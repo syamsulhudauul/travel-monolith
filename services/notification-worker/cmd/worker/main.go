@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
+
 	"github.com/tabitravel/notification-worker/internal/config"
 	"github.com/tabitravel/notification-worker/internal/consumer"
 	"github.com/tabitravel/notification-worker/internal/dedup"
@@ -45,6 +47,8 @@ func main() {
 	switch cfg.ProviderMode {
 	case "smtp":
 		prov = provider.NewSMTPProvider(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPFrom)
+	case "http":
+		prov = provider.NewHTTPProvider(cfg.EmailAPIBaseURL, cfg.EmailAPIToken, nil)
 	default:
 		prov = provider.NewMockProvider()
 	}

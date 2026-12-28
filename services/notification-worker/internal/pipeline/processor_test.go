@@ -3,10 +3,12 @@ package pipeline_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -397,5 +399,68 @@ func TestProcessorCommitsContiguouslyAcrossShards(t *testing.T) {
 	committed := src.CommittedOffsets()
 	if len(committed) != 1 || committed[0] != 1 {
 		t.Fatalf("expected single contiguous commit advancing to offset 1, got %v", committed)
+	}
+}
+
+type failingDedupStore struct {
+	claimCalls atomic.Int32
+	err        error
+}
+
+func (s *failingDedupStore) Claim(context.Context, string, string, domain.EventType) (bool, error) {
+	s.claimCalls.Add(1)
+	return false, s.err
+}
+
+func (s *failingDedupStore) MarkSent(context.Context, string, string) error {
+	return s.err
+}
+
+func (s *failingDedupStore) Lookup(context.Context, string) (dedup.Record, bool, error) {
+	return dedup.Record{}, false, s.err
+}
+
+func (s *failingDedupStore) IsBookingCancelled(context.Context, string) (bool, error) {
+	return false, s.err
+}
+
+func (s *failingDedupStore) MarkBookingCancelled(context.Context, string) error {
+	return s.err
+}
+
+func TestProcessorStopsCleanlyOnPersistentStoreFailure(t *testing.T) {
+	src := consumer.NewInMemorySource(64)
+	dlq := consumer.NewInMemoryDLQPublisher()
+	store := &failingDedupStore{err: errors.New("postgres connection refused")}
+	prov := provider.NewMockProvider()
+	metrics := httpserver.NewMetrics()
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	proc := pipeline.NewProcessor(src, dlq, store, prov, metrics, logger, pipeline.Options{
+		ShardCount:      4,
+		MaxRetries:      2,
+		BaseBackoff:     2 * time.Millisecond,
+		ShutdownTimeout: 2 * time.Second,
+		ShardQueueSize:  16,
+	})
+
+	payload := makeEventBytes(t, "evt-store-fail-1", "bkg-store-fail", domain.EventBookingConfirmed)
+	_ = src.Enqueue(consumer.Message{Topic: "travel.booking.events.v1", Partition: 0, Offset: 1, Key: "bkg-store-fail", Value: payload})
+
+	err := proc.Run(context.Background())
+	if err == nil {
+		t.Fatal("expected proc.Run() to return fatal error when dedup store persistently fails")
+	}
+	if got := store.claimCalls.Load(); got != 3 {
+		t.Fatalf("expected MaxRetries+1 = 3 claim attempts, got %d", got)
+	}
+	if got := testutil.ToFloat64(metrics.StoreErrorsTotal); got != 1 {
+		t.Fatalf("expected tabitravel_notifications_store_errors_total = 1, got %v", got)
+	}
+	if got := prov.SendCount(); got != 0 {
+		t.Fatalf("expected 0 provider sends when store fails, got %d", got)
+	}
+	if committed := src.CommittedOffsets(); len(committed) != 0 {
+		t.Fatalf("expected 0 committed offsets on store failure, got %v", committed)
 	}
 }
