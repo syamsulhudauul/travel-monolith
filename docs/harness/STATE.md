@@ -1,8 +1,10 @@
 # STATE.md — TabiTravel Live Project State
 
-- **Last Updated**: 2026-12-28
-- **Current Wave / Phase**: Hardening Round 2 Complete — Password Auth + HttpOnly Cookies, Durable Refund State Machine, pgx Dedup & Commit-Confirmed Watermark
+- **Last Updated**: 2026-12-29
+- **Current Wave / Phase**: Hardening Round 2 Complete & Codex Re-Review #3 Audited (0 P0 · 5 P1 · 2 P2 logged in `ROADMAP.md`)
 - **Active Branch**: `main` (Waves 1–3 + Hardening Rounds 1–2 merged cleanly)
+- **Target GitHub Repository**: `https://github.com/syamsulhudauul/travel-monolith`
+- **Live Interactive TRD**: `docs/trd-webview/` (`https://syamsulhudauul.github.io/travel-monolith/`) & Next.js `/architecture`
 - **Java Toolchain**: OpenJDK 25 (`/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`)
 - **Spring Boot**: `3.5.16`
 
@@ -14,7 +16,9 @@
   - Wave 2 read modules: `catalog` (`CatalogQueryAdapter` `@Primary`), `search` (`HotelSearchService` + singleflight cache + Redis cursor `SCAN`), `pricing` (`PricingQuoteAdapter` `@Primary`, promo + FX), `review`
   - Wave 2 write/ops modules: `inventory` (conditional + pessimistic locking in ascending `stay_date` order), `booking` (authenticated owner-scoped hold/confirm/cancel/list, idempotency, cancellation), `payment` (out-of-TX confirmation + Resilience4j circuit breaker + HMAC-verified webhook + durable 3-phase `REFUND_PENDING` reconciliation), `outbox` (multi-replica lease claim + non-TX Kafka publish + `FAILED` count & replay endpoint), `batch` (hold expiry sweeper + `batch_checkpoints`), `ops` (gated behind `tabitravel.ops.lab-enabled`)
 - **Go Edge Worker (`services/notification-worker/`)**: Go 1.27 Kafka consumer (`travel.booking.events.v1`), commit-confirmed contiguous per-partition offset watermark, non-stranding store error recovery, `pgx/v5/stdlib` shared `PostgresStore` + `FileStore` (prod rejects `memory` and single-node `file` without explicit flag), writable distroless `/data`, idempotent `HTTPProvider` + SMTP boundary docs.
-- **Next.js Frontend (`apps/web/`)**: Next.js 15 App Router (TypeScript strict, Tailwind CSS), 8 SVG hotel image resolver + `onError` fallback, register/login/logout/me via `HttpOnly` cookies (`credentials: "include"`, zero tokens in web storage), `IndeterminateMutationError` safe retry, `Outbox Failed` card on `/ops`.
+- **Next.js Frontend (`apps/web/`)**: Next.js 15 App Router (TypeScript strict, Tailwind CSS), 8 SVG hotel image resolver + `onError` fallback, register/login/logout/me via `HttpOnly` cookies (`credentials: "include"`, zero tokens in web storage), `IndeterminateMutationError` safe retry, `Outbox Failed` card on `/ops`, interactive `/architecture` view.
+- **Interactive TRD & Portfolio Docs**: `docs/trd-webview/` (GitHub Pages at `https://syamsulhudauul.github.io/travel-monolith/`) + upgraded root `README.md`.
+- **Codex Blind Review Progression (`#1 -> #2 -> #3`)**: Round-2 audit resolved `10/12` findings (`0 P0s` remaining; `1` partial, `1` open). Remaining `5 P1` and `2 P2` go-live hardening items are logged under **Phase 2 — Production Go-Live Hardening** in `docs/harness/ROADMAP.md` (Option B).
 
 ## Verified Commands & Counts
 - `./scripts/verify.sh` — **ALL 3 SUITES PASS** (on merged `main`)
