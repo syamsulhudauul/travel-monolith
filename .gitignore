@@ -1,0 +1,43 @@
+# Java / Maven
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+!backend/.mvn/wrapper/maven-wrapper.properties
+*.class
+*.jar
+*.war
+*.log
+
+# Go
+services/notification-worker/bin/
+services/notification-worker/coverage.out
+*.test
+
+# Node / Next.js
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/coverage/
+apps/web/.turbo/
+*.tsbuildinfo
+
+# Local env & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# IDE & OS
+.DS_Store
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+.classpath
+.project
+.settings/
+
+# Profiling / temporary outputs
+*.jfr
+loadtest/results/
+tmp/
