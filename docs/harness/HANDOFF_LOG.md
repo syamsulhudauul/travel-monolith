@@ -43,3 +43,9 @@
 - **Fixes Applied**: Removed `/api/v1/auth/session`, implemented PBKDF2 password auth (`/register`, `/login`, `/logout`, `/me`) with random server `usr-<uuid>` IDs and `HttpOnly` `tabitravel_session` cookie (zero web storage tokens), fail-fast prod secret validator, durable 3-phase `REFUND_PENDING` webhook reconciliation state machine, `outboxFailedCount` metric + `/ops/outbox/replay-failed`, commit-confirmed Go watermark + non-stranding store error recovery + `pgx/v5/stdlib` registration + writable distroless `/data` + `HTTPProvider` + SMTP boundary docs, Compose required secrets + shared Postgres dedup, and strict `--frozen-lockfile` in `web.Dockerfile`.
 - **Verified Results (`./scripts/verify.sh` on merged `main`)**: Backend `52/52` pass (Java 25, Flyway `V1`–`V7`, ArchUnit), Go worker `6/6` packages (`-race`) pass, Frontend `tsc` + `7` files (`26` tests) + `next build` pass.
 - **Next**: Full Compose `app` profile + Kafka -> Mailpit E2E and k6 load test baseline.
+
+
+## Session 7 — Option B Phase 2 Roadmap, Portfolio README & Harness Update (2026-12-29)
+- **Branch**: `syamsul.huda/t3-roadmap-readme`
+- **Scope**: Upgraded root `README.md` for `https://github.com/syamsulhudauul/travel-monolith` (live Interactive TRD GitHub Pages badge, `/architecture` & `/ops` links, architecture summary table, Mermaid system flow, verified `./scripts/verify.sh` counts, Codex `#1 -> #2 -> #3` scorecard, quickstart & demo credentials, repo map, ADRs `0001`–`0008`, and harness links), logged Codex Re-Review #3 findings (`0 P0 · 5 P1 · 2 P2`) in `docs/harness/ROADMAP.md` per Option B, marked `docs/trd-webview/` & Next.js `/architecture` showcase milestones, and updated `docs/harness/STATE.md`.
+- **Next**: Merge showcase/docs branches (`t1`–`t3`) and execute Phase 2 production go-live hardening items (`P1-1`–`P1-5`, `P2-1`–`P2-2`) or Compose E2E + k6 load tests.
