@@ -14,8 +14,9 @@
   - Never hold a DB transaction open across HTTP calls (payment gateways, webhooks) or Kafka broker publishing; use outbox lease claiming (`locked_until`) and Resilience4j around payment calls.
   - Use Redis `SCAN` instead of `KEYS *` for cache key enumeration/invalidation.
 - **Auth & Webhook Security**:
-  - Require `Authorization: Bearer <token>` on `/api/v1/bookings/**` (via `POST /api/v1/auth/session` and `GET /api/v1/auth/me`) and enforce ownership; never trust `X-Caller-Id`.
-  - Require `X-Webhook-Timestamp` and `X-Webhook-Signature` (HMAC-SHA256) on `POST /api/v1/payments/webhooks` with persistent `providerEventId` deduplication.
+  - Require `HttpOnly` cookie (`tabitravel_session`) or `Authorization: Bearer <token>` on `/api/v1/bookings/**` (via `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, and `GET /api/v1/auth/me`) and enforce ownership; never trust `X-Caller-Id`.
+  - Require 32+ char `TABITRAVEL_TOKEN_SECRET` and `TABITRAVEL_WEBHOOK_SECRET` in Compose `app` profile / production (`infra/.env.example`), with `TABITRAVEL_COOKIE_SECURE=false` for local HTTP.
+  - Require `X-Webhook-Timestamp` and `X-Webhook-Signature` (HMAC-SHA256) on `POST /api/v1/payments/webhooks` with persistent `providerEventId` deduplication and durable `REFUND_PENDING` reconciliation.
 - **Error Handling**:
   - Throw `DomainException(ErrorCode, ...)` for business/validation conflicts.
   - `GlobalExceptionHandler` serializes all errors as RFC 7807 `ProblemDetail` with `errorCode`, `correlationId`, and optional `details`.
@@ -29,7 +30,7 @@
 ## 3. Go (`services/notification-worker/`)
 - Go 1.27+, standard `gofmt` formatting, structured `log/slog` logging, `go test -race ./...` must pass with zero race warnings.
 - Idempotent consumer keyed by `eventId` (`UUID`), preserving per-`bookingId` partition ordering, tracking contiguous per-partition offset watermarks, and routing poison pills to `travel.booking.events.v1.dlq`.
-- In production (`APP_ENV=production`), configure `DEDUP_STORE_MODE=file` with `DEDUP_STORE_PATH=/data/dedup-state.json` (mounted on `worker_data:/data` in Compose).
+- In production (`APP_ENV=production`), Compose `app` profile configures `DEDUP_STORE_MODE=postgres` with `DEDUP_DATABASE_URL` for shared transactional dedup across replicas (with `DEDUP_STORE_MODE=file` optional for single-node local dev).
 
 ## 4. Next.js / TypeScript (`apps/web/`)
 - TypeScript `strict: true`, no `any`, App Router conventions.

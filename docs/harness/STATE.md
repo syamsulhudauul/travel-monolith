@@ -7,8 +7,8 @@
 - **Spring Boot**: `3.5.16`
 
 ## Completed Modules & Layers
-- **Cross-agent harness & contracts**: `AGENTS.md`, `CLAUDE.md`, `docs/harness/*`, `docs/architecture/*`, `docs/adr/0001`–`0007`, `contracts/openapi/travel-api.yaml`, `contracts/events/booking-events.v1.json`
-- **Infra & CI**: `infra/compose.yml` (incl. `app` profile `backend`, `web`, `notification-worker`, and Grafana provisioning/dashboard mounts), `infra/prometheus/prometheus.yml`, `infra/postgres/init/*`, `Makefile` (`loadtest-search`, `loadtest-race`, `loadtest-checkout`), `scripts/verify.sh`, `.github/workflows/ci.yml`
+- **Cross-agent harness & contracts**: `AGENTS.md`, `CLAUDE.md`, `docs/harness/*`, `docs/architecture/*`, `docs/adr/0001`–`0008`, `contracts/openapi/travel-api.yaml`, `contracts/events/booking-events.v1.json`
+- **Infra & CI**: `infra/compose.yml` (incl. `app` profile `backend`, `web`, `notification-worker` with shared Postgres dedup & required `TABITRAVEL_TOKEN_SECRET`/`TABITRAVEL_WEBHOOK_SECRET`, and Grafana provisioning/dashboard mounts), `infra/.env.example`, `infra/docker/web.Dockerfile` (strict `--frozen-lockfile`), `infra/prometheus/prometheus.yml`, `infra/postgres/init/*`, `Makefile` (`loadtest-search`, `loadtest-race`, `loadtest-checkout`), `scripts/verify.sh`, `.github/workflows/ci.yml`
 - **Backend (`backend/`)**:
   - Foundation & shared kernel (`com.tabitravel.common.*`, `com.tabitravel.config.*`, Flyway `V1`–`V6` portable SQL, Bearer HMAC auth, `V5` SVG seed paths)
   - Wave 2 read modules: `catalog` (`CatalogQueryAdapter` `@Primary`), `search` (`HotelSearchService` + singleflight cache + Redis cursor `SCAN`), `pricing` (`PricingQuoteAdapter` `@Primary`, promo + FX), `review`
@@ -36,7 +36,7 @@
 - `standalone` profile: port `8080` (default) or `--server.port=18080`; H2 in PostgreSQL mode + in-memory singleflight cache + no-op Kafka publisher.
 - Full compose stack (`make up`): Postgres `5432`, Redis `6379`, Redpanda `19092`, Redpanda Console `8081`, Prometheus `9090`, Grafana `3001`, Mailpit SMTP `1025` / UI `8025`.
 - Next.js dev server / Compose `web`: `3000` (`NEXT_PUBLIC_API_BASE_URL=http://localhost:8080`).
-- Go Notification Worker (`notification-worker` in Compose `app` profile): `8090` (`APP_ENV=production`, `DEDUP_STORE_MODE=file`, `DEDUP_STORE_PATH=/data/dedup-state.json`).
+- Go Notification Worker (`notification-worker` in Compose `app` profile): `8090` (`APP_ENV=production`, `DEDUP_STORE_MODE=postgres`, `DEDUP_DATABASE_URL` pointing to healthy `postgres`).
 
 ## Next Recommended Steps (Phase 2 / Phase 3)
 1. Run full Compose stack integration (`make up` + `make run-be` + Go worker + `apps/web`) and verify end-to-end Kafka -> Mailpit email delivery.
