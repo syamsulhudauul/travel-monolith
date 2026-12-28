@@ -2,7 +2,7 @@
 
 - **Last Updated**: 2026-12-28
 - **Current Wave / Phase**: Wave 3 Complete — End-to-End Integration, Contract Alignment & Full Verification
-- **Active Branch**: `syamsul.huda/w6-integration-verify` (branched from `main` at `0ab6795`)
+- **Active Branch**: `main` (all Waves 1–3 merged cleanly)
 - **Java Toolchain**: OpenJDK 25 (`/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`)
 - **Spring Boot**: `3.5.16`
 
@@ -38,6 +38,5 @@
 - Next.js dev server: `3000` (`NEXT_PUBLIC_API_BASE_URL=http://localhost:8080`).
 
 ## Next Recommended Steps (Phase 2 / Phase 3)
-1. Merge `syamsul.huda/w6-integration-verify` into `main`.
-2. Run full Compose stack integration (`make up` + `make run-be` + Go worker + `apps/web`) and verify end-to-end Kafka -> Mailpit email delivery.
-3. Run k6 search throughput & last-room race load tests (`loadtest/`) and capture JFR baseline.
+1. Run full Compose stack integration (`make up` + `make run-be` + Go worker + `apps/web`) and verify end-to-end Kafka -> Mailpit email delivery.
+2. Run k6 search throughput & last-room race load tests (`loadtest/`) and capture JFR baseline.
