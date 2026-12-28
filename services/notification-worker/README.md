@@ -7,9 +7,9 @@ High-concurrency, at-least-once notification edge worker consuming canonical boo
 - `cmd/worker/main.go`: Composition root, structured JSON `slog` logging, `SIGINT`/`SIGTERM` graceful shutdown (`signal.NotifyContext`), observability HTTP server (`:8090`).
 - `internal/domain/`: `BookingEvent`, `BookingPayload`, `NotificationIntent`, schema v1 validation, and booking cancellation suppression rules.
 - `internal/consumer/`: `Consumer` & `DLQPublisher` ports with `segmentio/kafka-go` adapters (manual offset commit after durable completion) plus `InMemorySource` for tests/local idle mode.
-- `internal/dedup/`: `Store` port + thread-safe `MemoryStore` (`sync.RWMutex`) tracking per-`eventId` idempotency and per-`bookingId` cancellation state.
+- `internal/dedup/`: `Store` port with `FileStore` (zero-CGO crash-safe atomic JSON persistence, default), `PostgresStore` (`database/sql` adapter), and `MemoryStore` (tests/dev only) tracking per-`eventId` idempotency and per-`bookingId` cancellation state.
 - `internal/provider/`: `NotificationProvider` port with `SMTPProvider` (sets `X-Idempotency-Key: <eventId>`) and `MockProvider`.
-- `internal/pipeline/`: Sharded worker pool (`fnv32a(bookingId) % WORKER_PARTITIONS`) guaranteeing strict serial ordering per `bookingId` while processing distinct bookings concurrently.
+- `internal/pipeline/`: Sharded worker pool (`fnv32a(bookingId) % WORKER_PARTITIONS`) with `PartitionWatermarkTracker` guaranteeing strict serial ordering per `bookingId` and contiguous per-partition offset commits (never committing past an incomplete earlier offset).
 - `internal/httpserver/`: `/healthz`, `/readyz`, and `/metrics` (Prometheus exposition format).
 
 ## Crash-Window & Delivery Matrix
@@ -40,6 +40,10 @@ High-concurrency, at-least-once notification edge worker consuming canonical boo
 | `MAX_RETRIES` | `3` | Retry count on transient delivery failures |
 | `RETRY_BASE_BACKOFF` | `50ms` | Base exponential backoff duration |
 | `SHUTDOWN_TIMEOUT` | `10s` | Max wait to drain in-flight messages on shutdown |
+| `APP_ENV` | `development` | Runtime environment (`development` or `production`) |
+| `DEDUP_STORE_MODE` | `file` | Deduplication store backend (`file`, `postgres`, or `memory`; `memory` is rejected when `APP_ENV=production`) |
+| `DEDUP_STORE_PATH` | `./data/dedup-state.json` | File path for `DEDUP_STORE_MODE=file` atomic persistence |
+| `DEDUP_DATABASE_URL` | *(empty)* | PostgreSQL connection string (required when `DEDUP_STORE_MODE=postgres`, requires a registered `pgx` `database/sql` driver) |
 
 ## Local Development & Verification
 
