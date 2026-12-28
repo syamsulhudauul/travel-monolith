@@ -17,7 +17,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "Port :3000 · App Router",
     layer: "read",
     layers: ["read", "write"],
-    x: 24, y: 120, w: 175, h: 74,
+    x: 20, y: 126, w: 205, h: 78,
     role: "Server & client UI for hotel search, quote revalidation, HttpOnly cookie auth, checkout, and Ops Lab.",
     files: [
       { label: "apps/web/src/lib/api.ts", path: "apps/web/src/lib/api.ts" },
@@ -39,7 +39,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "Port :8080 · Java 25",
     layer: "write",
     layers: ["read", "write"],
-    x: 250, y: 120, w: 195, h: 74,
+    x: 275, y: 126, w: 215, h: 78,
     role: "Core domain modules (catalog, search, pricing, review, inventory, booking, payment, outbox, batch, ops) communicating via common.port.*.",
     files: [
       { label: "backend/pom.xml", path: "backend/pom.xml" },
@@ -60,7 +60,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "Port :6379 · SCAN + Jitter",
     layer: "read",
     layers: ["read"],
-    x: 500, y: 28, w: 185, h: 68,
+    x: 545, y: 24, w: 220, h: 72,
     role: "Distributed search cache with +/-15% TTL jitter and in-process CompletableFuture singleflight miss coalescing.",
     files: [
       { label: "docs/adr/0005", path: "docs/adr/0005-search-cache-singleflight-and-checkout-revalidation.md" }
@@ -79,7 +79,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "Port :5432 · Flyway V1–V7",
     layer: "write",
     layers: ["read", "write", "async"],
-    x: 500, y: 124, w: 185, h: 74,
+    x: 545, y: 126, w: 220, h: 78,
     role: "ACID store for catalog, room_inventory, bookings, idempotency_records, payment_attempts, webhook_events, outbox_events, users, and Go dedup tables.",
     files: [
       { label: "V1__catalog_schema.sql", path: "backend/src/main/resources/db/migration/V1__catalog_schema.sql" },
@@ -101,7 +101,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "3-Phase Lease · Non-TX Publish",
     layer: "async",
     layers: ["async"],
-    x: 500, y: 224, w: 185, h: 68,
+    x: 545, y: 242, w: 220, h: 72,
     role: "Claims pending outbox_events via atomic DB lease (claimed_by, claimed_until), publishes outside TX, then marks PUBLISHED or schedules retry.",
     files: [
       { label: "V4__outbox_and_batch.sql", path: "backend/src/main/resources/db/migration/V4__outbox_and_batch.sql" },
@@ -121,7 +121,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "Port :19092 · Key = bookingId",
     layer: "async",
     layers: ["async"],
-    x: 735, y: 124, w: 175, h: 74,
+    x: 820, y: 126, w: 215, h: 78,
     role: "Topic travel.booking.events.v1 (partitioned by bookingId for strict per-booking ordering) + travel.booking.events.v1.dlq.",
     files: [
       { label: "booking-events.v1.json", path: "contracts/events/booking-events.v1.json" }
@@ -140,7 +140,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "Port :8090 · pgx Dedup",
     layer: "async",
     layers: ["async"],
-    x: 735, y: 224, w: 175, h: 68,
+    x: 820, y: 242, w: 215, h: 72,
     role: "Consumes Kafka shards by bookingId, deduplicates via shared PostgreSQL pgx store, advances commit-confirmed contiguous partition watermark.",
     files: [
       { label: "postgres_store.go", path: "services/notification-worker/internal/dedup/postgres_store.go" },
@@ -160,7 +160,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "SMTP :1025 · UI :8025",
     layer: "async",
     layers: ["async"],
-    x: 955, y: 165, w: 150, h: 72,
+    x: 1080, y: 175, w: 200, h: 78,
     role: "Notification delivery sinks: HTTPProvider (with idempotency header) and SMTP/Mailpit at-least-once boundary.",
     files: [
       { label: "docs/runbooks/kafka-lag-and-dlq.md", path: "docs/runbooks/kafka-lag-and-dlq.md" }
@@ -176,7 +176,7 @@ export const TOPOLOGY_NODES = [
     subtitle: "Prom :9090 · Grafana :3001",
     layer: "obs",
     layers: ["obs"],
-    x: 250, y: 230, w: 195, h: 64,
+    x: 275, y: 242, w: 215, h: 72,
     role: "Scrapes Spring Boot Actuator (/actuator/prometheus) and Go worker (:8090/metrics); renders provisioned tabitravel-overview dashboard.",
     files: [
       { label: "infra/prometheus/prometheus.yml", path: "infra/prometheus/prometheus.yml" },
@@ -206,7 +206,7 @@ export const SCHEMA_TABLES = [
   // Catalog & Pricing
   {
     name: "hotels", domain: "catalog", migration: "V1",
-    x: 20, y: 20, w: 170, h: 48,
+    x: 20, y: 20, w: 245, h: 52,
     partitioning: "Small reference table (~10K–100K rows); no partitioning needed.",
     indexes: ["PK (id)", "UNIQUE (slug)"],
     columns: [
@@ -230,7 +230,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "room_types", domain: "catalog", migration: "V1",
-    x: 230, y: 20, w: 170, h: 48,
+    x: 300, y: 20, w: 245, h: 52,
     partitioning: "Reference table keyed by hotel_id.",
     indexes: ["PK (id)", "UNIQUE (hotel_id, code)"],
     columns: [
@@ -248,7 +248,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "rate_plans", domain: "catalog", migration: "V1",
-    x: 440, y: 20, w: 170, h: 48,
+    x: 580, y: 20, w: 245, h: 52,
     partitioning: "Reference table keyed by room_type_id.",
     indexes: ["PK (id)"],
     columns: [
@@ -266,7 +266,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "hotel_amenities", domain: "catalog", migration: "V1",
-    x: 20, y: 92, w: 170, h: 44,
+    x: 20, y: 96, w: 245, h: 52,
     partitioning: "Reference join table.",
     indexes: ["PK (hotel_id, amenity_code)"],
     columns: [
@@ -276,7 +276,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "reviews", domain: "catalog", migration: "V1",
-    x: 20, y: 158, w: 170, h: 44,
+    x: 20, y: 172, w: 245, h: 52,
     partitioning: "Append-only; candidate for RANGE (created_at) at multi-million scale.",
     indexes: ["PK (id)"],
     columns: [
@@ -292,7 +292,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "promotions", domain: "catalog", migration: "V2",
-    x: 650, y: 20, w: 165, h: 44,
+    x: 860, y: 20, w: 240, h: 52,
     partitioning: "Small active promo lookup table.",
     indexes: ["PK (code)"],
     columns: [
@@ -308,7 +308,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "fx_rates", domain: "catalog", migration: "V2",
-    x: 650, y: 86, w: 165, h: 44,
+    x: 860, y: 96, w: 240, h: 52,
     partitioning: "3-currency snapshot reference (JPY, USD, IDR).",
     indexes: ["PK (currency)"],
     columns: [
@@ -321,7 +321,7 @@ export const SCHEMA_TABLES = [
   // Inventory & Locking
   {
     name: "room_inventory", domain: "inventory", migration: "V2",
-    x: 230, y: 112, w: 185, h: 52,
+    x: 300, y: 116, w: 245, h: 56,
     partitioning: "Monthly RANGE (stay_date) in Postgres 16; autovacuum_vacuum_scale_factor=0.02, fillfactor=80 for HOT updates.",
     indexes: [
       "PK (id)",
@@ -344,7 +344,7 @@ export const SCHEMA_TABLES = [
   // Booking & Payment
   {
     name: "bookings", domain: "booking", migration: "V3+V6",
-    x: 440, y: 112, w: 180, h: 52,
+    x: 580, y: 116, w: 245, h: 56,
     partitioning: "Yearly/monthly RANGE (created_at) at scale; owner_user_id added in V6.",
     indexes: [
       "PK (id)",
@@ -377,7 +377,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "booking_nights", domain: "booking", migration: "V3",
-    x: 230, y: 196, w: 185, h: 46,
+    x: 300, y: 212, w: 245, h: 52,
     partitioning: "Co-partitioned with bookings by stay_date/created_at.",
     indexes: ["PK (id)", "UNIQUE (booking_id, stay_date)"],
     columns: [
@@ -391,7 +391,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "idempotency_records", domain: "booking", migration: "V3",
-    x: 650, y: 156, w: 175, h: 46,
+    x: 860, y: 172, w: 240, h: 52,
     partitioning: "TTL-expired rows pruned by batch job.",
     indexes: ["PK (id)", "UNIQUE (caller_id, operation, idempotency_key)"],
     columns: [
@@ -407,7 +407,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "payment_attempts", domain: "booking", migration: "V3",
-    x: 440, y: 196, w: 180, h: 46,
+    x: 580, y: 212, w: 245, h: 52,
     partitioning: "Append-heavy payment ledger.",
     indexes: ["PK (id)", "UNIQUE (provider_attempt_id)"],
     columns: [
@@ -423,7 +423,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "webhook_events", domain: "booking", migration: "V6+V7",
-    x: 650, y: 222, w: 175, h: 48,
+    x: 860, y: 248, w: 240, h: 52,
     partitioning: "Deduplication + durable refund reconciliation ledger.",
     indexes: ["PK (provider_event_id)"],
     columns: [
@@ -440,7 +440,7 @@ export const SCHEMA_TABLES = [
   // Auth, Outbox & Go Dedup
   {
     name: "users", domain: "ops", migration: "V7",
-    x: 20, y: 230, w: 170, h: 46,
+    x: 20, y: 248, w: 245, h: 52,
     partitioning: "User account directory with PBKDF2-HMAC-SHA256 hashes.",
     indexes: ["PK (id)", "UNIQUE (email)"],
     columns: [
@@ -453,7 +453,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "outbox_events", domain: "ops", migration: "V4+V6",
-    x: 230, y: 274, w: 185, h: 52,
+    x: 300, y: 308, w: 245, h: 56,
     partitioning: "Weekly/monthly RANGE (created_at); instant DROP TABLE cleanup instead of DELETE bloat.",
     indexes: [
       "PK (id)",
@@ -474,7 +474,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "batch_checkpoints", domain: "ops", migration: "V4",
-    x: 440, y: 274, w: 180, h: 46,
+    x: 580, y: 308, w: 245, h: 52,
     partitioning: "Tiny job checkpoint table.",
     indexes: ["PK (job_name, partition_key)"],
     columns: [
@@ -488,7 +488,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "notification_dedup", domain: "ops", migration: "Go pgx",
-    x: 650, y: 292, w: 175, h: 46,
+    x: 860, y: 324, w: 240, h: 52,
     partitioning: "Created by Go PostgresStore.EnsureSchema via pgx/v5/stdlib.",
     indexes: ["PK (event_id)"],
     columns: [
@@ -502,7 +502,7 @@ export const SCHEMA_TABLES = [
   },
   {
     name: "notification_cancelled_bookings", domain: "ops", migration: "Go pgx",
-    x: 20, y: 298, w: 195, h: 46,
+    x: 20, y: 324, w: 245, h: 68,
     partitioning: "Created by Go PostgresStore.EnsureSchema for cancellation suppression.",
     indexes: ["PK (booking_id)"],
     columns: [
