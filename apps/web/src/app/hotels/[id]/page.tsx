@@ -3,17 +3,26 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   CalendarClock,
   ChevronDown,
   ChevronUp,
   Globe,
   MapPin,
+  RotateCw,
   ShieldCheck,
   Star,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { useCurrency } from "@/components/CurrencyProvider";
-import { ApiProblemError, createHold, getHotelDetail } from "@/lib/api";
+import {
+  ApiProblemError,
+  IndeterminateMutationError,
+  createHold,
+  getHotelDetail,
+} from "@/lib/api";
 import { getOrCreateIdempotencyKey } from "@/lib/idempotency";
+import { resolveHotelImage } from "@/lib/images";
 import { formatMoney } from "@/lib/money";
 import type { HotelDetailResponse, RatePlanDto, RoomTypeDto } from "@/lib/types";
 
@@ -45,6 +54,7 @@ function HotelDetailContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { currency } = useCurrency();
+  const { session, signIn } = useAuth();
 
   const hotelId = params.id;
   const checkIn = searchParams.get("checkIn") ?? defaultDate(7);
@@ -55,10 +65,19 @@ function HotelDetailContent() {
   const [hotel, setHotel] = useState<HotelDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandedPlan, setExpandedPlan] = useState<string | null>(null);
-  const [guestName, setGuestName] = useState("Kenji Takahashi");
-  const [guestEmail, setGuestEmail] = useState("guest@tabitravel.jp");
+  const [guestName, setGuestName] = useState(
+    () => session?.name ?? "Ari Pratama",
+  );
+  const [guestEmail, setGuestEmail] = useState(
+    () => session?.email ?? "ari@example.com",
+  );
   const [holdingPlanId, setHoldingPlanId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [uncertainHold, setUncertainHold] = useState<{
+    room: RoomTypeDto;
+    plan: RatePlanDto;
+    idempotencyKey: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -76,17 +95,28 @@ function HotelDetailContent() {
   }, [checkIn, checkOut, currency, guests, hotelId, rooms]);
 
   const primaryImage = useMemo(
-    () => hotel?.images[0] ?? "/images/tokyo-shinjuku.svg",
+    () => resolveHotelImage(hotel?.images[0], hotel?.hotelId),
     [hotel],
   );
 
-  const handleHoldRoom = async (room: RoomTypeDto, plan: RatePlanDto) => {
+  const handleHoldRoom = async (
+    room: RoomTypeDto,
+    plan: RatePlanDto,
+    retryIdempotencyKey?: string,
+  ) => {
     if (!hotel) return;
     setErrorMsg(null);
+    setUncertainHold(null);
     const intentId = `hold:${hotel.hotelId}:${room.roomTypeId}:${plan.ratePlanId}:${checkIn}:${checkOut}`;
-    const idempotencyKey = getOrCreateIdempotencyKey(intentId);
+    const idempotencyKey =
+      retryIdempotencyKey ?? getOrCreateIdempotencyKey(intentId);
     setHoldingPlanId(`${room.roomTypeId}:${plan.ratePlanId}`);
     try {
+      const normalizedGuestEmail = guestEmail.trim().toLowerCase();
+      if (!session || session.email.toLowerCase() !== normalizedGuestEmail) {
+        await signIn(guestEmail, guestName);
+      }
+
       const res = await createHold(
         {
           hotelId: hotel.hotelId,
@@ -106,7 +136,13 @@ function HotelDetailContent() {
       );
       router.push(`/checkout/${res.data.bookingId}`);
     } catch (err) {
-      if (err instanceof ApiProblemError) {
+      if (err instanceof IndeterminateMutationError) {
+        setUncertainHold({
+          room,
+          plan,
+          idempotencyKey: err.idempotencyKey ?? idempotencyKey,
+        });
+      } else if (err instanceof ApiProblemError) {
         setErrorMsg(
           err.problem.detail ??
             `Unable to hold room (${err.problem.errorCode ?? err.problem.status})`,
@@ -136,6 +172,14 @@ function HotelDetailContent() {
           <img
             src={primaryImage}
             alt={hotel.name}
+            width={800}
+            height={500}
+            onError={(event) => {
+              const img = event.currentTarget;
+              if (img.dataset.fallbackApplied === "true") return;
+              img.dataset.fallbackApplied = "true";
+              img.src = resolveHotelImage(undefined, hotel.hotelId);
+            }}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
@@ -232,6 +276,45 @@ function HotelDetailContent() {
           </div>
         </div>
       </div>
+
+      {uncertainHold && (
+        <div
+          role="alert"
+          className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-semibold">
+                Network uncertainty — server hold outcome is unknown.
+              </p>
+              <p className="mt-0.5 text-xs text-amber-900">
+                Your request timed out or lost connection before a response
+                arrived. Retry safely with the preserved Idempotency-Key (
+                <span className="font-mono">
+                  {uncertainHold.idempotencyKey}
+                </span>
+                ) so you will not be double-booked.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={holdingPlanId !== null}
+            onClick={() =>
+              void handleHoldRoom(
+                uncertainHold.room,
+                uncertainHold.plan,
+                uncertainHold.idempotencyKey,
+              )
+            }
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            Safe Retry (Same Idempotency-Key)
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div

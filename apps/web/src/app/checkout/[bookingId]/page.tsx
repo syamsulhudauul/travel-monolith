@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   ApiProblemError,
+  IndeterminateMutationError,
   confirmBooking,
   getBooking,
   validateQuote,
@@ -64,6 +65,7 @@ export default function CheckoutPage() {
     useState<PaymentOutcome>("SUCCESS");
   const [submitting, setSubmitting] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [uncertainKey, setUncertainKey] = useState<string | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [lastReplayed, setLastReplayed] = useState(false);
@@ -152,14 +154,18 @@ export default function CheckoutPage() {
     }
   };
 
-  const handleConfirmPayment = async (isRetry = false) => {
+  const handleConfirmPayment = async (
+    isRetry = false,
+    explicitKey?: string,
+  ) => {
     if (!booking) return;
     setErrorBanner(null);
+    setUncertainKey(null);
     setSubmitting(true);
 
-    const keyToUse = isRetry
-      ? idempotencyKey
-      : getOrCreateIdempotencyKey(intentId);
+    const keyToUse =
+      explicitKey ??
+      (isRetry ? idempotencyKey : getOrCreateIdempotencyKey(intentId));
     setIdempotencyKey(keyToUse);
 
     try {
@@ -183,7 +189,9 @@ export default function CheckoutPage() {
         );
       }
     } catch (err) {
-      if (err instanceof ApiProblemError) {
+      if (err instanceof IndeterminateMutationError) {
+        setUncertainKey(err.idempotencyKey ?? keyToUse);
+      } else if (err instanceof ApiProblemError) {
         if (err.problem.errorCode === "PRICE_CHANGED" && err.problem.currentTotal) {
           setPriceDriftModal({
             previous: booking.total,
@@ -260,6 +268,37 @@ export default function CheckoutPage() {
           {formatCountdown(msRemaining)}
         </div>
       </div>
+
+      {uncertainKey && (
+        <div
+          role="alert"
+          className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-semibold">
+                Payment confirmation outcome is uncertain.
+              </p>
+              <p className="mt-0.5 text-xs text-amber-900">
+                The connection timed out or dropped before the server replied.
+                Use Safe Retry with the preserved Idempotency-Key (
+                <span className="font-mono">{uncertainKey}</span>) to avoid
+                double-charging.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void handleConfirmPayment(true, uncertainKey)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            Safe Retry (Same Idempotency-Key)
+          </button>
+        </div>
+      )}
 
       {errorBanner && (
         <div

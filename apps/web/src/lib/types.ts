@@ -279,3 +279,16 @@ export interface ApiCallMeta {
   replayed: boolean;
   mode: "live" | "demo";
 }
+
+export interface AuthSession {
+  token: string;
+  userId: string;
+  email: string;
+  name: string;
+  expiresAt: string;
+}
+
+export interface CreateSessionRequest {
+  email: string;
+  name?: string;
+}
