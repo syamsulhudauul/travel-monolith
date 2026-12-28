@@ -8,49 +8,91 @@ import React, {
   useState,
 } from "react";
 import {
-  clearSession,
-  createSession,
-  getStoredSession,
-  subscribeAuthSession,
+  fetchCurrentUser,
+  loginAccount,
+  logoutAccount,
+  registerAccount,
+  subscribeAuthUser,
 } from "@/lib/auth";
-import type { AuthSession } from "@/lib/types";
+import type { AuthUser } from "@/lib/types";
 
 interface AuthContextValue {
-  session: AuthSession | null;
-  signingIn: boolean;
-  signIn: (email: string, name?: string) => Promise<AuthSession>;
-  signOut: () => void;
+  user: AuthUser | null;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<AuthUser>;
+  register: (email: string, name: string, password: string) => Promise<AuthUser>;
+  logout: () => Promise<void>;
+  authModalOpen: boolean;
+  openAuthModal: () => void;
+  closeAuthModal: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    setSession(getStoredSession());
-    return subscribeAuthSession((next) => setSession(next));
+    let active = true;
+    const unsubscribe = subscribeAuthUser((next) => {
+      if (active) setUser(next);
+    });
+
+    fetchCurrentUser()
+      .then((current) => {
+        if (active) setUser(current);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
-  const signIn = useCallback(async (email: string, name?: string) => {
-    setSigningIn(true);
-    try {
-      const next = await createSession(email, name);
-      setSession(next);
+  const login = useCallback(async (email: string, password: string) => {
+    const next = await loginAccount({ email, password });
+    setUser(next);
+    return next;
+  }, []);
+
+  const register = useCallback(
+    async (email: string, name: string, password: string) => {
+      const next = await registerAccount({ email, name, password });
+      setUser(next);
       return next;
-    } finally {
-      setSigningIn(false);
-    }
+    },
+    [],
+  );
+
+  const logout = useCallback(async () => {
+    await logoutAccount();
+    setUser(null);
   }, []);
 
-  const signOut = useCallback(() => {
-    clearSession();
-    setSession(null);
-  }, []);
+  const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
+  const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
 
   return (
-    <AuthContext.Provider value={{ session, signingIn, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isLoading,
+        login,
+        register,
+        logout,
+        authModalOpen,
+        openAuthModal,
+        closeAuthModal,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

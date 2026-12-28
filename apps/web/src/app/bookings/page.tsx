@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Lock, LogIn, Mail, Search } from "lucide-react";
+import { ArrowRight, Lock, Mail, Search } from "lucide-react";
+import { AuthForm } from "@/components/AuthForm";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiProblemError, listBookings } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
@@ -17,12 +18,10 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export default function BookingsPage() {
-  const { session, signingIn, signIn, signOut } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const [guestEmail, setGuestEmail] = useState(
-    () => session?.email ?? "ari@example.com",
+    () => user?.email ?? "ari@example.com",
   );
-  const [signInName, setSignInName] = useState("Ari Pratama");
-  const [signInEmail, setSignInEmail] = useState("ari@example.com");
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -38,7 +37,7 @@ export default function BookingsPage() {
         setBookings([]);
         if (err instanceof ApiProblemError) {
           if (err.problem.status === 401) {
-            signOut();
+            void logout();
             setErrorMsg("Your session expired. Please sign in again.");
           } else if (err.problem.status === 403) {
             setErrorMsg(
@@ -57,44 +56,33 @@ export default function BookingsPage() {
         setLoading(false);
       }
     },
-    [signOut],
+    [logout],
   );
 
   useEffect(() => {
-    if (!session) {
+    if (!user) {
       setBookings([]);
       return;
     }
-    setGuestEmail(session.email);
-    void loadBookings(session.email);
-  }, [session, loadBookings]);
+    setGuestEmail(user.email);
+    void loadBookings(user.email);
+  }, [user, loadBookings]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session) return;
+    if (!user) return;
     void loadBookings(guestEmail);
   };
 
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    try {
-      await signIn(signInEmail, signInName);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Sign in failed.");
-    }
-  };
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="h-48 animate-pulse rounded-2xl bg-white" />
+      </div>
+    );
+  }
 
-  const handleQuickDemoSignIn = async () => {
-    setErrorMsg(null);
-    try {
-      await signIn("ari@example.com", "Ari Pratama");
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Sign in failed.");
-    }
-  };
-
-  if (!session) {
+  if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="rounded-2xl border border-[#E5E2DC] bg-white p-6 shadow-xs sm:p-8">
@@ -104,72 +92,21 @@ export default function BookingsPage() {
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#171717]">
             Sign in to view My Bookings
           </h1>
-          <p className="mt-1.5 text-sm text-[#52525B]">
-            Reservations are protected by bearer session authentication. Sign in
-            with your guest email or use the 1-click demo guest account.
+          <p className="mt-1.5 mb-5 text-sm text-[#52525B]">
+            Reservations are protected by your account session. Sign in or
+            register to view and manage your bookings.
           </p>
 
           {errorMsg && (
             <div
               role="alert"
-              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#BF0000]"
+              className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#BF0000]"
             >
               {errorMsg}
             </div>
           )}
 
-          <form onSubmit={handleSignIn} className="mt-5 space-y-3">
-            <div>
-              <label
-                htmlFor="bookings-auth-email"
-                className="block text-xs font-medium text-[#52525B]"
-              >
-                Guest Email
-              </label>
-              <input
-                id="bookings-auth-email"
-                type="email"
-                required
-                value={signInEmail}
-                onChange={(e) => setSignInEmail(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3.5 py-2.5 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="bookings-auth-name"
-                className="block text-xs font-medium text-[#52525B]"
-              >
-                Guest Name
-              </label>
-              <input
-                id="bookings-auth-name"
-                type="text"
-                required
-                value={signInName}
-                onChange={(e) => setSignInName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-3.5 py-2.5 text-sm focus:border-[#BF0000] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div className="flex flex-col gap-2 pt-2">
-              <button
-                type="submit"
-                disabled={signingIn}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#BF0000] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#990000] disabled:opacity-60"
-              >
-                <LogIn className="h-4 w-4" />
-                {signingIn ? "Signing In..." : "Sign In"}
-              </button>
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={() => void handleQuickDemoSignIn()}
-                className="w-full rounded-xl border border-[#E5E2DC] bg-[#FAF9F7] px-4 py-2.5 text-xs font-semibold text-[#171717] hover:bg-white disabled:opacity-60"
-              >
-                1-Click Guest Login (ari@example.com)
-              </button>
-            </div>
-          </form>
+          <AuthForm idPrefix="bookings-auth" />
         </div>
       </div>
     );
@@ -184,7 +121,7 @@ export default function BookingsPage() {
           </h1>
           <p className="mt-1 text-sm text-[#52525B]">
             Signed in as{" "}
-            <span className="font-semibold text-[#171717]">{session.email}</span>
+            <span className="font-semibold text-[#171717]">{user.email}</span>
             . Look up reservations, inspect JST cancellation cutoffs, or manage
             holds.
           </p>

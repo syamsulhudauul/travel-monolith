@@ -1,4 +1,3 @@
-import { getAuthHeader } from "./auth";
 import {
   mockCancelBooking,
   mockConfirmBooking,
@@ -98,6 +97,7 @@ async function fetchJson<T>(
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
+      credentials: "include",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
@@ -271,7 +271,6 @@ export async function createHold(
         method: "POST",
         headers: {
           "Idempotency-Key": idempotencyKey,
-          ...getAuthHeader(),
         },
         body: JSON.stringify(req),
       }),
@@ -294,7 +293,6 @@ export async function confirmBooking(
           method: "POST",
           headers: {
             "Idempotency-Key": idempotencyKey,
-            ...getAuthHeader(),
           },
           body: JSON.stringify(req),
         },
@@ -318,7 +316,6 @@ export async function cancelBooking(
           method: "POST",
           headers: {
             "Idempotency-Key": idempotencyKey,
-            ...getAuthHeader(),
           },
           body: JSON.stringify(req),
         },
@@ -334,11 +331,6 @@ export async function getBooking(
     () =>
       fetchJson<BookingDto>(
         `/api/v1/bookings/${encodeURIComponent(bookingId)}`,
-        {
-          headers: {
-            ...getAuthHeader(),
-          },
-        },
       ),
     async () => ({
       data: await mockGetBooking(bookingId),
@@ -355,11 +347,7 @@ export async function listBookings(
     : "";
   return withFallback(
     () =>
-      fetchJson<BookingListResponse>(`/api/v1/bookings${qs}`, {
-        headers: {
-          ...getAuthHeader(),
-        },
-      }),
+      fetchJson<BookingListResponse>(`/api/v1/bookings${qs}`),
     async () => ({
       data: await mockListBookings(guestEmail),
       meta: { replayed: false, mode: "demo" },
@@ -371,13 +359,20 @@ export async function getOpsMetrics(): Promise<{
   data: OpsMetricsSummaryResponse;
   meta: ApiCallMeta;
 }> {
-  return withFallback(
+  const res = await withFallback(
     () => fetchJson<OpsMetricsSummaryResponse>("/api/v1/ops/metrics-summary"),
     async () => ({
       data: await mockGetOpsMetrics(),
       meta: { replayed: false, mode: "demo" },
     }),
   );
+  return {
+    ...res,
+    data: {
+      ...res.data,
+      outboxFailedCount: res.data.outboxFailedCount ?? 0,
+    },
+  };
 }
 
 export async function simulateLastRoomRace(

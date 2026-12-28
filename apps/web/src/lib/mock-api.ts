@@ -978,6 +978,7 @@ export async function mockListBookings(
 export async function mockGetOpsMetrics(): Promise<OpsMetricsSummaryResponse> {
   return {
     outboxPendingCount: store.outboxPendingCount,
+    outboxFailedCount: 0,
     outboxOldestAgeSeconds: store.outboxPendingCount > 0 ? 1.4 : 0,
     activeHoldsCount: store.activeHoldsCount,
     confirmedBookingsCount: store.confirmedCount,

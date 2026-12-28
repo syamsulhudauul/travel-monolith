@@ -230,6 +230,7 @@ export interface BookingListResponse {
 
 export interface OpsMetricsSummaryResponse {
   outboxPendingCount: number;
+  outboxFailedCount: number;
   outboxOldestAgeSeconds: number;
   activeHoldsCount: number;
   confirmedBookingsCount: number;
@@ -280,15 +281,20 @@ export interface ApiCallMeta {
   mode: "live" | "demo";
 }
 
-export interface AuthSession {
-  token: string;
+export interface AuthUser {
   userId: string;
   email: string;
   name: string;
   expiresAt: string;
 }
 
-export interface CreateSessionRequest {
+export interface RegisterRequest {
   email: string;
-  name?: string;
+  name: string;
+  password: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
 }
